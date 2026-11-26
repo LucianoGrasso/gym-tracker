@@ -54,7 +54,14 @@ import { BodyMap } from '../../shared/ui/body-map/body-map';
       <h2 class="mb-2 section-title">Historial</h2>
       @for (session of sessions(); track session.workout_id) {
         <section class="mb-3 card p-3">
-          <h3 class="mb-1 font-medium">{{ formatDate(session.date) }}</h3>
+          <h3 class="mb-1 flex items-center gap-2 font-medium">
+            {{ formatDate(session.date) }}
+            @if (session.gym_machine) {
+              <span class="rounded-full border border-primary/50 px-2 text-xs font-semibold text-primary">{{
+                session.gym_machine.name
+              }}</span>
+            }
+          </h3>
           <ul class="text-sm">
             @for (set of session.sets; track set.id) {
               <li>

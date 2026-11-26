@@ -1,4 +1,5 @@
 import type { ExerciseKind, MuscleGroup } from './exercise';
+import type { GymMachineRef } from './gym-machine';
 
 export type StatsPeriod = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
 
@@ -38,6 +39,13 @@ export interface ExerciseSessionStats {
   volume_kg: number;
   total_reps: number;
   bilbo: { load_kg: number | null; reps: number }[];
+  /** Falta en respuestas guardadas antes del 2026-11-26. */
+  gym_machine?: GymMachineRef | null;
+}
+
+/** Récords de una máquina; `gym_machine` null = historial sin máquina. */
+export interface MachineRecords extends PersonalRecords {
+  gym_machine: GymMachineRef | null;
 }
 
 export interface StalledExercise {
@@ -49,15 +57,34 @@ export interface StalledExercise {
   sessions_since: number;
   /** null en peso corporal y bandas. */
   deload_kg: number | null;
+  /** Cada máquina se evalúa por separado (falta en respuestas antes del 2026-11-26). */
+  gym_machine?: GymMachineRef | null;
 }
 
 export interface ExerciseStats {
   period: StatsPeriod;
   exercise: { id: number; name: string; uses_bodyweight: boolean; kind?: 'strength' };
   sessions: ExerciseSessionStats[];
-  records: PersonalRecords;
-  /** Falta en respuestas guardadas en caché antes del 2026-11-13. */
-  stalled?: StalledExercise | null;
+  /** Antes del 2026-11-26 era un solo objeto (sin máquinas). */
+  records: MachineRecords[] | PersonalRecords;
+  /** Antes del 2026-11-26 era un objeto o null; falta en cachés de antes del 2026-11-13. */
+  stalled?: StalledExercise[] | StalledExercise | null;
+}
+
+/** Récords por máquina (máquinas por nombre, "Sin máquina" al final), aunque venga de una caché vieja. */
+export function recordsByMachine(stats: ExerciseStats): MachineRecords[] {
+  return Array.isArray(stats.records) ? stats.records : [{ gym_machine: null, ...stats.records }];
+}
+
+/** Estancamientos del ejercicio (uno por máquina), aunque venga de una caché vieja. */
+export function stalledList(stats: ExerciseStats): StalledExercise[] {
+  if (Array.isArray(stats.stalled)) return stats.stalled;
+  return stats.stalled ? [stats.stalled] : [];
+}
+
+/** "Jalón en polea · Roja" o solo el nombre si no tiene máquina. */
+export function stalledTitle(item: StalledExercise): string {
+  return item.gym_machine ? `${item.name} · ${item.gym_machine.name}` : item.name;
 }
 
 export interface CardioSessionStats {

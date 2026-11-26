@@ -68,6 +68,40 @@ export function lineOption(points: LinePoint[], name: string, unit: string): ECh
   };
 }
 
+/** Colores de máquinas sobre la superficie oscura: lima de la app, celeste y naranjo; "Sin máquina" va en gris. */
+const MACHINE_COLORS = [CHART.accent, '#5cc8ff', '#ff9f5a'] as const;
+export const UNTAGGED_SERIES = 'Sin máquina';
+
+/** Varias series en el tiempo (una por máquina, mismo eje y unidad), con leyenda arriba. */
+export function multiLineOption(series: { name: string; points: LinePoint[] }[], unit: string): EChartsCoreOption {
+  let machine = 0;
+  return {
+    animationDuration: 300,
+    legend: { top: 0, icon: 'circle', textStyle: { color: CHART.ink, fontFamily: CHART.font, fontSize: 13 } },
+    grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+    tooltip: {
+      ...tooltipBase,
+      trigger: 'item',
+      formatter: (p: { seriesName: string; value: [string, number] }) =>
+        `${p.seriesName} · ${formatDate(p.value[0])}<br><b>${formatChartNumber(p.value[1])} ${unit}</b>`,
+    },
+    xAxis: { type: 'time', ...axisBase, splitLine: { show: false }, axisLabel: { ...axisLabel, formatter: '{dd}/{MM}' } },
+    yAxis: { type: 'value', scale: true, ...axisBase, axisLabel: { ...axisLabel, formatter: formatChartNumber } },
+    series: series.map((s) => {
+      const color = s.name === UNTAGGED_SERIES ? CHART.axis : MACHINE_COLORS[machine++ % MACHINE_COLORS.length];
+      return {
+        name: s.name,
+        type: 'line',
+        data: s.points.filter((p) => p.value !== null).map((p) => [p.date, p.value as number]),
+        symbol: 'circle',
+        symbolSize: 8,
+        lineStyle: { width: 2, color },
+        itemStyle: { color, borderColor: CHART.surface, borderWidth: 2 },
+      };
+    }),
+  };
+}
+
 /** Rango del calendario: las últimas `maxWeeks` semanas del período (caben en un teléfono). */
 export function heatmapRange(weeks: { week_start: string }[], maxWeeks = 16): [string, string] {
   const first = weeks.at(-maxWeeks) ?? weeks[0];

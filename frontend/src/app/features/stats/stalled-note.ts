@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronRight } from '@ng-icons/lucide';
 import { formatDate, formatKg } from '../../core/format/format';
-import type { StalledExercise } from '../../core/models/stats';
+import { stalledTitle, type StalledExercise } from '../../core/models/stats';
 
 export const STALLED_ALTERNATIVES =
   'Si sigue igual: cambia el rango de reps, descansa más entre series o prueba una variante.';
@@ -44,11 +44,11 @@ export class StalledNote {
       <section class="mb-6">
         <h2 class="section-title mb-3">Estancados</h2>
         <ul class="flex flex-col gap-2">
-          @for (s of items(); track s.exercise_id) {
+          @for (s of items(); track s.exercise_id + ':' + (s.gym_machine?.id ?? 0)) {
             <li>
               <a [routerLink]="['/estadisticas/ejercicios', s.exercise_id]" class="card flex items-center gap-3 p-4">
                 <div class="min-w-0 flex-1">
-                  <p class="font-semibold">{{ s.name }}</p>
+                  <p class="font-semibold">{{ stalledTitle(s) }}</p>
                   <app-stalled-note [item]="s" />
                 </div>
                 <ng-icon name="lucideChevronRight" size="20" class="text-muted-foreground" />
@@ -64,4 +64,5 @@ export class StalledNote {
 export class StalledSection {
   readonly items = input.required<StalledExercise[]>();
   protected readonly alternatives = STALLED_ALTERNATIVES;
+  protected readonly stalledTitle = stalledTitle;
 }

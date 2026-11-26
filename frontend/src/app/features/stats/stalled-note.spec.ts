@@ -42,6 +42,15 @@ describe('StalledSection', () => {
     expect(el.textContent!.split(STALLED_ALTERNATIVES)).toHaveLength(2);
   });
 
+  it('lists each machine of a stalled exercise separately', async () => {
+    const el = await renderSection([
+      { ...bench, gym_machine: { id: 1, name: 'Roja' } },
+      { ...bench, gym_machine: { id: 2, name: 'Gris' } },
+    ]);
+    expect(el.textContent).toContain(`${bench.name} · Roja`);
+    expect(el.textContent).toContain(`${bench.name} · Gris`);
+  });
+
   it('renders nothing without stalled exercises', async () => {
     const el = await renderSection([]);
     expect(el.textContent!.trim()).toBe('');

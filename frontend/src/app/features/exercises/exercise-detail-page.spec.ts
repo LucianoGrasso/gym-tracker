@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { ExercisesApi } from '../../core/api/exercises-api';
-import type { Exercise } from '../../core/models/exercise';
+import type { Exercise, ExerciseSession } from '../../core/models/exercise';
 import { ConfirmService } from '../../shared/ui/confirm-dialog';
 import { ExerciseDetailPage } from './exercise-detail-page';
 
@@ -11,10 +11,10 @@ const bench: Exercise = {
   is_unilateral: false, uses_bodyweight: false, notes: null, archived_at: null, has_history: true,
 };
 
-async function setup(exercise: Exercise) {
+async function setup(exercise: Exercise, sessions: ExerciseSession[] = []) {
   const api = {
     get: vi.fn().mockResolvedValue(exercise),
-    history: vi.fn().mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1 } }),
+    history: vi.fn().mockResolvedValue({ data: sessions, meta: { current_page: 1, last_page: 1 } }),
     archive: vi.fn().mockResolvedValue({ ...exercise, archived_at: '2026-11-11T00:00:00Z' }),
     remove: vi.fn().mockResolvedValue(undefined),
   };
@@ -38,6 +38,13 @@ async function setup(exercise: Exercise) {
 }
 
 describe('ExerciseDetailPage', () => {
+  it('tells the machine of each session in the history', async () => {
+    const { el } = await setup(bench, [
+      { workout_id: 'w1', date: '2026-11-20', gym_machine: { id: 1, name: 'Roja' }, sets: [] },
+    ]);
+    expect(el.textContent).toContain('Roja');
+  });
+
   it('offers a single "Quitar" action instead of archive and delete', async () => {
     const { button } = await setup(bench);
 

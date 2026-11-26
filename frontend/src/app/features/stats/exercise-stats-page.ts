@@ -8,8 +8,16 @@ import { formatDate, formatKg } from '../../core/format/format';
 import { cachedFetch } from '../../core/local-db/cached-fetch';
 import { LOCAL_DB } from '../../core/local-db/local-db';
 import { PERIOD_LABELS, STATS_PERIODS } from '../../core/models/labels';
-import { DEFAULT_STATS_PERIOD, isCardioStats, type ExerciseSessionStats, type StatsPeriod } from '../../core/models/stats';
-import { lineOption, type LinePoint } from '../../shared/charts/chart-options';
+import {
+  DEFAULT_STATS_PERIOD,
+  isCardioStats,
+  recordsByMachine,
+  stalledList,
+  type ExerciseSessionStats,
+  type MachineRecords,
+  type StatsPeriod,
+} from '../../core/models/stats';
+import { UNTAGGED_SERIES, lineOption, multiLineOption, type LinePoint } from '../../shared/charts/chart-options';
 import { ChipGroup } from '../../shared/ui/chip-group';
 import { formatBestE1rm, formatHeaviest, formatMostReps } from './format-record';
 import { CardioStats } from './cardio-stats';
@@ -26,6 +34,24 @@ export const EXERCISE_METRICS: readonly { key: MetricKey; label: string; unit: s
 ];
 
 /** Mejor serie Bilbo (más reps) de cada sesión que tuvo Bilbo. */
+/**
+ * Una serie por máquina (en el orden de los récords: por nombre y "Sin máquina" al final);
+ * null si ninguna sesión usó máquina, para dibujar la línea única de siempre.
+ */
+export function machineSeries(
+  sessions: ExerciseSessionStats[],
+  records: MachineRecords[],
+  metric: MetricKey,
+): { name: string; points: LinePoint[] }[] | null {
+  if (!sessions.some((s) => s.gym_machine)) return null;
+  return records.map((r) => ({
+    name: r.gym_machine?.name ?? UNTAGGED_SERIES,
+    points: sessions
+      .filter((s) => (s.gym_machine?.id ?? null) === (r.gym_machine?.id ?? null))
+      .map((s) => ({ date: s.date, value: s[metric] })),
+  }));
+}
+
 export function bilboPoints(sessions: ExerciseSessionStats[]): LinePoint[] {
   return sessions
     .filter((s) => s.bilbo.length > 0)
@@ -65,38 +91,43 @@ import { AppSkeleton } from '../../shared/ui/app-skeleton';
     @if (cardio(); as c) {
       <app-cardio-stats [stats]="c" />
     } @else if (strength(); as s) {
-      @if (s.stalled; as stalled) {
+      @for (st of stalled(); track st.gym_machine?.id ?? 0) {
         <div class="card mb-4 border-primary/40 p-4" role="status">
-          <p class="font-semibold text-primary">Estancado</p>
-          <app-stalled-note [item]="stalled" />
+          <p class="font-semibold text-primary">Estancado{{ st.gym_machine ? ' · ' + st.gym_machine.name : '' }}</p>
+          <app-stalled-note [item]="st" />
           <p class="mt-1 text-sm text-muted-foreground">{{ stalledAlternatives }}</p>
         </div>
       }
-      <div class="mb-6 grid grid-cols-2 gap-2">
-        <div class="card col-span-2 p-4">
-          <p class="eyebrow">Mejor 1RM estimado</p>
-          <p class="num text-2xl font-bold text-primary">
-            {{ s.records.best_e1rm ? formatBestE1rm(s.records.best_e1rm) : '—' }}
-          </p>
-          @if (s.records.best_e1rm) {
-            <p class="text-xs text-muted-foreground">{{ formatDate(s.records.best_e1rm.date) }}</p>
-          }
+      @for (r of records(); track r.gym_machine?.id ?? 0) {
+        @if (records().length > 1) {
+          <h2 class="section-title mb-2">{{ r.gym_machine?.name ?? 'Sin máquina' }}</h2>
+        }
+        <div class="mb-6 grid grid-cols-2 gap-2">
+          <div class="card col-span-2 p-4">
+            <p class="eyebrow">Mejor 1RM estimado</p>
+            <p class="num text-2xl font-bold text-primary">
+              {{ r.best_e1rm ? formatBestE1rm(r.best_e1rm) : '—' }}
+            </p>
+            @if (r.best_e1rm) {
+              <p class="text-xs text-muted-foreground">{{ formatDate(r.best_e1rm.date) }}</p>
+            }
+          </div>
+          <div class="card p-4">
+            <p class="eyebrow">Récord de peso</p>
+            <p class="num text-xl font-bold">{{ r.heaviest ? formatHeaviest(r.heaviest) : '—' }}</p>
+            @if (r.heaviest) {
+              <p class="text-xs text-muted-foreground">{{ formatDate(r.heaviest.date) }}</p>
+            }
+          </div>
+          <div class="card p-4">
+            <p class="eyebrow">Más reps</p>
+            <p class="num text-xl font-bold">{{ r.most_reps ? formatMostReps(r.most_reps) : '—' }}</p>
+            @if (r.most_reps) {
+              <p class="text-xs text-muted-foreground">{{ formatDate(r.most_reps.date) }}</p>
+            }
+          </div>
         </div>
-        <div class="card p-4">
-          <p class="eyebrow">Récord de peso</p>
-          <p class="num text-xl font-bold">{{ s.records.heaviest ? formatHeaviest(s.records.heaviest) : '—' }}</p>
-          @if (s.records.heaviest) {
-            <p class="text-xs text-muted-foreground">{{ formatDate(s.records.heaviest.date) }}</p>
-          }
-        </div>
-        <div class="card p-4">
-          <p class="eyebrow">Más reps</p>
-          <p class="num text-xl font-bold">{{ s.records.most_reps ? formatMostReps(s.records.most_reps) : '—' }}</p>
-          @if (s.records.most_reps) {
-            <p class="text-xs text-muted-foreground">{{ formatDate(s.records.most_reps.date) }}</p>
-          }
-        </div>
-      </div>
+      }
 
       <section class="card mb-6 p-4">
         <app-chip-group
@@ -128,6 +159,9 @@ import { AppSkeleton } from '../../shared/ui/app-skeleton';
               <thead class="eyebrow">
                 <tr>
                   <th class="px-3 py-2 font-medium">Fecha</th>
+                  @if (hasMachines()) {
+                    <th class="px-3 py-2 font-medium">Máquina</th>
+                  }
                   <th class="px-3 py-2 text-right font-medium">1RM est.</th>
                   <th class="px-3 py-2 text-right font-medium">Mejor serie</th>
                   <th class="px-3 py-2 text-right font-medium">Volumen</th>
@@ -138,6 +172,9 @@ import { AppSkeleton } from '../../shared/ui/app-skeleton';
                 @for (row of sessionsNewestFirst(); track row.workout_id) {
                   <tr class="border-t border-border">
                     <td class="px-3 py-2">{{ formatDate(row.date) }}</td>
+                    @if (hasMachines()) {
+                      <td class="px-3 py-2">{{ row.gym_machine?.name ?? '—' }}</td>
+                    }
                     <td class="px-3 py-2 text-right">{{ row.e1rm_kg === null ? '—' : formatKg(row.e1rm_kg) }}</td>
                     <td class="px-3 py-2 text-right">
                       {{ row.best_load_kg === null ? '—' : formatKg(row.best_load_kg) + ' × ' + row.best_load_reps }}
@@ -194,9 +231,25 @@ export class ExerciseStatsPage {
     return value && !isCardioStats(value) ? value : null;
   });
 
+  /** Sin series aún, una grilla con guiones como antes. */
+  protected readonly records = computed<MachineRecords[]>(() => {
+    const value = this.strength();
+    const list = value ? recordsByMachine(value) : [];
+    return list.length ? list : [{ gym_machine: null, heaviest: null, most_reps: null, best_e1rm: null }];
+  });
+  protected readonly stalled = computed(() => {
+    const value = this.strength();
+    return value ? stalledList(value) : [];
+  });
+  protected readonly hasMachines = computed(() => (this.strength()?.sessions ?? []).some((s) => s.gym_machine));
+
   protected readonly chart = computed(() => {
     const sessions = this.strength()?.sessions ?? [];
     const metric = EXERCISE_METRICS.find((m) => m.key === this.metric())!;
+    const series = machineSeries(sessions, this.records(), metric.key);
+    if (series) {
+      return series.some((x) => x.points.some((p) => p.value !== null)) ? multiLineOption(series, metric.unit) : null;
+    }
     const points = sessions.map((s) => ({ date: s.date, value: s[metric.key] }));
     return points.some((p) => p.value !== null) ? lineOption(points, metric.label, metric.unit) : null;
   });
