@@ -3,6 +3,7 @@ import { WorkoutsApi } from '../api/workouts-api';
 import { newId } from '../local-db/ids';
 import { LOCAL_DB } from '../local-db/local-db';
 import type { Exercise, ExerciseSession, WorkoutSet } from '../models/exercise';
+import type { GymMachine, GymMachineRef } from '../models/gym-machine';
 import type { Today } from '../models/routine';
 import type { Session, SessionExercise, WorkoutSetInput } from '../models/workout';
 import { SyncService } from '../sync/sync.service';
@@ -15,6 +16,7 @@ import {
   workoutExercisePayload,
   workoutPayload,
 } from './session-mapping';
+import { candidateMachines, withMachine } from './machines';
 import { moveBefore } from './session-flow';
 import { isPending } from './set-suggestions';
 
@@ -114,6 +116,25 @@ export class WorkoutSessionService {
     await this.save({ ...session, exercises });
     for (const item of exercises.filter((e) => before.get(e.id) !== e.position)) {
       await this.sync.enqueue('PUT', `/api/workout-exercises/${item.id}`, workoutExercisePayload(session.id, item));
+    }
+  }
+
+  /** Elige (o cambia) la máquina del ejercicio: cambia la referencia de la última vez y se sincroniza. */
+  async setMachine(workoutExerciseId: string, machine: GymMachineRef): Promise<void> {
+    const item = withMachine(this.exercise(workoutExerciseId), machine);
+    await this.replaceExercise(item);
+    await this.sync.enqueue('PUT', `/api/workout-exercises/${item.id}`, workoutExercisePayload(this.require().id, item));
+  }
+
+  /** Si un tipo de equipo tiene una sola máquina, no hay nada que preguntar: se asigna sola. */
+  async autoAssignMachines(machines: GymMachine[]): Promise<void> {
+    const session = this.session();
+    if (!session || session.finished_at) return;
+    for (const item of session.exercises) {
+      const candidates = candidateMachines(item, machines);
+      if (!item.gym_machine && item.sets.length === 0 && candidates.length === 1) {
+        await this.setMachine(item.id, candidates[0]);
+      }
     }
   }
 

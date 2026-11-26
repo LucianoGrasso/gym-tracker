@@ -1,3 +1,5 @@
+import type { GymMachineRef } from './gym-machine';
+
 export type MuscleGroup =
   | 'chest'
   | 'lats'
@@ -67,6 +69,8 @@ export interface WorkoutSet {
 export interface ExerciseSession {
   workout_id: string;
   date: string;
+  /** Falta en respuestas guardadas antes del 2026-11-26. */
+  gym_machine?: GymMachineRef | null;
   sets: WorkoutSet[];
 }
 

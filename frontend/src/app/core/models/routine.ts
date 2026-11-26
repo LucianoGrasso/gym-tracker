@@ -1,4 +1,5 @@
 import type { Exercise, ExerciseSession, SetType } from './exercise';
+import type { MachinePerformance } from './gym-machine';
 
 export interface RoutineDayExercise {
   id: number;
@@ -37,6 +38,8 @@ export interface Routine {
 
 export interface TodayExercise extends RoutineDayExercise {
   last_performance: ExerciseSession | null;
+  /** Falta en respuestas guardadas antes del 2026-11-26. */
+  last_performance_by_machine?: MachinePerformance[];
 }
 
 export type TodaySuggestion = 'planned' | 'chosen' | 'pending' | 'week_done';

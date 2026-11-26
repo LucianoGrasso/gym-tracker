@@ -243,4 +243,35 @@ describe('WorkoutSessionService', () => {
     ]);
     expect(enqueue.mock.calls[0][2]).not.toHaveProperty('ended_early');
   });
+
+  it('sets the machine, swaps the reference and syncs the exercise', async () => {
+    const service = create();
+    const reference = (kg: number) => ({ workout_id: 'w0', date: '2026-11-20', sets: [{ id: 's', set_number: 1, set_type: 'normal' as const, weight_kg: kg, reps: 10, side: 'both' as const, rir: null, pain_level: null, notes: null }] });
+    const day = today.day!;
+    const session = await service.startFromDay({
+      ...today,
+      day: { ...day, exercises: [{ ...day.exercises![0], exercise: { ...bench, equipment: 'cable' }, last_performance_by_machine: [{ gym_machine_id: null, session: reference(40) }] }] },
+    });
+    const id = session.exercises[0].id;
+
+    await service.setMachine(id, { id: 2, name: 'Gris' });
+
+    const item = service.session()!.exercises[0];
+    expect(item.gym_machine).toEqual({ id: 2, name: 'Gris' });
+    expect(item.last_performance?.sets[0].weight_kg).toBe(40);
+    expect(item.reference_fallback).toBe(true);
+    expect(enqueue).toHaveBeenLastCalledWith('PUT', `/api/workout-exercises/${id}`, expect.objectContaining({ gym_machine_id: 2 }));
+  });
+
+  it('assigns the only machine of an equipment on its own, leaving the rest alone', async () => {
+    const service = create();
+    const day = today.day!;
+    const cable = { ...day.exercises![0], id: 101, exercise: { ...bench, id: 3, name: 'Jalón', equipment: 'cable' as const } };
+    await service.startFromDay({ ...today, day: { ...day, exercises: [cable, day.exercises![0]] } });
+
+    await service.autoAssignMachines([{ id: 1, name: 'Roja', equipment: 'cable', archived_at: null, has_history: true }]);
+
+    expect(service.session()!.exercises[0].gym_machine).toEqual({ id: 1, name: 'Roja' });
+    expect(service.session()!.exercises[1].gym_machine ?? null).toBeNull();
+  });
 });

@@ -36,6 +36,7 @@ export function sessionFromDay(today: Today, makeId: () => string, now: string):
       rest_seconds: item.rest_seconds,
       notes: item.notes,
       last_performance: item.last_performance,
+      last_performance_by_machine: item.last_performance_by_machine,
       sets: [],
     })),
   };
@@ -95,6 +96,7 @@ export function workoutExercisePayload(workoutId: string, item: SessionExercise)
   return {
     workout_id: workoutId,
     exercise_id: item.exercise.id,
+    gym_machine_id: item.gym_machine?.id ?? null,
     position: item.position,
     target_sets: item.target_sets,
     target_reps_min: item.target_reps_min,

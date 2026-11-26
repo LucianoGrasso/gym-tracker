@@ -52,7 +52,7 @@ describe('session mapping', () => {
     });
     expect(workoutExercisePayload('w', session.exercises[0])).toEqual({
       workout_id: 'w', exercise_id: 1, position: 0, target_sets: 1, target_reps_min: null, target_reps_max: null,
-      target_text: '~30', default_set_type: 'bilbo', rest_seconds: 180, notes: null,
+      target_text: '~30', default_set_type: 'bilbo', rest_seconds: 180, notes: null, gym_machine_id: null,
     });
     expect(setPayload('we', {
       id: 's', set_number: 2, set_type: 'normal', weight_kg: 30, reps: 8, side: 'left', rir: 2, pain_level: null, notes: null,
@@ -79,6 +79,29 @@ describe('session mapping', () => {
     });
     expect(session.exercises[0].sets).toHaveLength(1);
     expect(session.exercises[0].last_performance).toBeNull();
+  });
+
+  it('copies the per-machine history from today and sends the machine in the payload', () => {
+    const byMachine = [{ gym_machine_id: 1, session: { workout_id: 'w0', date: '2026-11-20', sets: [] } }];
+    const day = today.day!;
+    const withMachines: Today = { ...today, day: { ...day, exercises: [{ ...day.exercises![0], last_performance_by_machine: byMachine }] } };
+    const session = sessionFromDay(withMachines, () => 'id', '2026-11-26T12:00:00Z');
+
+    expect(session.exercises[0].last_performance_by_machine).toEqual(byMachine);
+    expect(workoutExercisePayload('w1', { ...session.exercises[0], gym_machine: { id: 1, name: 'Roja' } }).gym_machine_id).toBe(1);
+  });
+
+  it('keeps the machine of a downloaded session', () => {
+    const detail: WorkoutDetail = {
+      id: 'w', routine_day_id: null, routine_day_name: null, date: '2026-10-01', started_at: 'a', finished_at: 'b',
+      bodyweight_kg: null, notes: null, avg_heart_rate: null, max_heart_rate: null, active_calories: null, health_synced_at: null,
+      exercises: [{
+        id: 'we', workout_id: 'w', exercise: bench, position: 0, target_sets: null, target_reps_min: null,
+        target_reps_max: null, target_text: null, default_set_type: 'normal', rest_seconds: 120, notes: null,
+        gym_machine: { id: 2, name: 'Gris' }, sets: [],
+      }],
+    };
+    expect(sessionFromDetail(detail).exercises[0].gym_machine).toEqual({ id: 2, name: 'Gris' });
   });
 
   it('keeps the exercise kind in the session', () => {
