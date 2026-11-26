@@ -15,10 +15,10 @@ final class ExerciseProgressService
     ) {}
 
     /**
-     * Per-session series since $from (all time when null) plus all-time records.
+     * Per-session series since $from (all time when null) plus all-time records per machine.
      *
      * @param  Collection<int, SetRow>  $sets  every set of one exercise
-     * @return array{sessions: list<array<string, mixed>>, records: array<string, mixed>}
+     * @return array{sessions: list<array<string, mixed>>, records: list<array<string, mixed>>}
      */
     public function progress(Collection $sets, ?string $from): array
     {
@@ -31,7 +31,7 @@ final class ExerciseProgressService
             ->values()
             ->all();
 
-        return ['sessions' => $sessions, 'records' => $this->records->records($sets)];
+        return ['sessions' => $sessions, 'records' => $this->recordsByMachine($sets)];
     }
 
     /**
@@ -68,6 +68,26 @@ final class ExerciseProgressService
                 ->map(fn (SetRow $set) => ['load_kg' => $this->loads->load($set), 'reps' => $set->reps])
                 ->values()
                 ->all(),
+            'gym_machine' => $first->gymMachine(),
         ];
+    }
+
+    /**
+     * All-time records of each machine: named machines by name, untagged history last.
+     *
+     * @param  Collection<int, SetRow>  $sets
+     * @return list<array<string, mixed>>
+     */
+    private function recordsByMachine(Collection $sets): array
+    {
+        return $sets
+            ->groupBy(fn (SetRow $set) => $set->gymMachineId ?? 0)
+            ->map(fn (Collection $machineSets) => [
+                'gym_machine' => $machineSets->first()->gymMachine(),
+                ...$this->records->records($machineSets),
+            ])
+            ->sortBy(fn (array $entry) => $entry['gym_machine'] === null ? "\u{10FFFF}" : mb_strtolower($entry['gym_machine']['name']))
+            ->values()
+            ->all();
     }
 }

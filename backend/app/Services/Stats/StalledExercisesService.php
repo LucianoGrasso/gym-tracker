@@ -6,7 +6,7 @@ use App\Enums\Equipment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/** Exercises trained at least 3 times in the last 4 weeks without beating their best estimated 1RM. */
+/** Exercises (each machine on its own) trained at least 3 times in the last 4 weeks without beating their best estimated 1RM. */
 final class StalledExercisesService
 {
     public const WINDOW_DAYS = 28;
@@ -23,7 +23,7 @@ final class StalledExercisesService
     /**
      * @param  Collection<int, SetRow>  $sets  every set of the user
      * @param  array<int, Equipment>  $active  active exercises: id => equipment
-     * @return list<array{exercise_id: int, name: string, best_e1rm_kg: float, best_date: string, sessions_since: int, deload_kg: ?float}>
+     * @return list<array{exercise_id: int, name: string, best_e1rm_kg: float, best_date: string, sessions_since: int, deload_kg: ?float, gym_machine: ?array{id: int, name: string}}>
      */
     public function stalled(Collection $sets, array $active, string $today): array
     {
@@ -31,8 +31,8 @@ final class StalledExercisesService
 
         return $sets
             ->filter(fn (SetRow $set) => isset($active[$set->exerciseId]))
-            ->groupBy('exerciseId')
-            ->map(fn (Collection $rows, int $id) => $this->evaluate($rows, $active[$id], $windowStart))
+            ->groupBy(fn (SetRow $set) => $set->exerciseId.':'.($set->gymMachineId ?? 0))
+            ->map(fn (Collection $rows) => $this->evaluate($rows, $active[$rows->first()->exerciseId], $windowStart))
             ->filter()
             ->sortBy('best_date')
             ->values()
@@ -79,6 +79,7 @@ final class StalledExercisesService
             'best_date' => $bestDate,
             'sessions_since' => $sessions->filter(fn (array $session) => $session['date'] > $bestDate)->count(),
             'deload_kg' => $this->deload($sessions->last()['sets'], $equipment),
+            'gym_machine' => $first->gymMachine(),
         ];
     }
 

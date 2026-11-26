@@ -61,14 +61,30 @@ describe('ExerciseProgressService', function () {
         expect($result['sessions'])->toBe([
             [
                 'workout_id' => 'a', 'date' => '2026-10-01', 'e1rm_kg' => 101.33, 'best_load_kg' => 80.0,
-                'best_load_reps' => 8, 'volume_kg' => 1120.0, 'total_reps' => 14, 'bilbo' => [],
+                'best_load_reps' => 8, 'volume_kg' => 1120.0, 'total_reps' => 14, 'bilbo' => [], 'gym_machine' => null,
             ],
             [
                 'workout_id' => 'b', 'date' => '2026-10-08', 'e1rm_kg' => 99.17, 'best_load_kg' => 85.0,
                 'best_load_reps' => 5, 'volume_kg' => 1820.0, 'total_reps' => 36,
-                'bilbo' => [['load_kg' => 45.0, 'reps' => 31]],
+                'bilbo' => [['load_kg' => 45.0, 'reps' => 31]], 'gym_machine' => null,
             ],
-        ])->and($result['records']['heaviest']['load_kg'])->toBe(85.0);
+        ])->and($result['records'][0]['heaviest']['load_kg'])->toBe(85.0);
+    });
+
+    it('tags sessions and splits records by machine, untagged last', function () {
+        $red = ['gymMachineId' => 1, 'gymMachineName' => 'Roja'];
+        $gray = ['gymMachineId' => 2, 'gymMachineName' => 'Gris'];
+        $sets = collect([
+            statsSet(['workoutId' => 'a', 'date' => '2026-10-01', 'weightKg' => 40.0, 'reps' => 10]),
+            statsSet(['workoutId' => 'b', 'date' => '2026-10-08', 'weightKg' => 17.0, 'reps' => 10, ...$red]),
+            statsSet(['workoutId' => 'c', 'date' => '2026-10-15', 'weightKg' => 22.0, 'reps' => 10, ...$gray]),
+        ]);
+
+        $result = progressService()->progress($sets, null);
+
+        expect(array_column($result['sessions'], 'gym_machine'))->toBe([null, ['id' => 1, 'name' => 'Roja'], ['id' => 2, 'name' => 'Gris']])
+            ->and(array_column($result['records'], 'gym_machine'))->toBe([['id' => 2, 'name' => 'Gris'], ['id' => 1, 'name' => 'Roja'], null])
+            ->and($result['records'][1]['heaviest']['load_kg'])->toBe(17.0);
     });
 
     it('limits sessions to the period but keeps all-time records', function () {
@@ -80,7 +96,7 @@ describe('ExerciseProgressService', function () {
         $result = progressService()->progress($sets, '2026-10-12');
 
         expect(array_column($result['sessions'], 'workout_id'))->toBe(['new'])
-            ->and($result['records']['heaviest'])->toBe(['load_kg' => 95.0, 'reps' => 3, 'date' => '2026-08-01']);
+            ->and($result['records'][0]['heaviest'])->toBe(['load_kg' => 95.0, 'reps' => 3, 'date' => '2026-08-01']);
     });
 
     it('skips sessions with only warmups and keeps reps when the bodyweight is unknown', function () {
@@ -91,7 +107,7 @@ describe('ExerciseProgressService', function () {
 
         expect(progressService()->progress($sets, null)['sessions'])->toBe([[
             'workout_id' => 'bw', 'date' => '2026-10-02', 'e1rm_kg' => null, 'best_load_kg' => null,
-            'best_load_reps' => null, 'volume_kg' => 0.0, 'total_reps' => 6, 'bilbo' => [],
+            'best_load_reps' => null, 'volume_kg' => 0.0, 'total_reps' => 6, 'bilbo' => [], 'gym_machine' => null,
         ]]);
     });
 });

@@ -44,6 +44,7 @@ it('flags an exercise without a new best e1RM in four weeks', function () use ($
         'best_date' => '2026-10-02',
         'sessions_since' => 3,
         'deload_kg' => 87.5,
+        'gym_machine' => null,
     ]]);
 });
 
@@ -133,4 +134,26 @@ it('only looks at active exercises and lists the oldest plateau first', function
     $result = stalledRun($sessions, [1 => Equipment::Barbell, 2 => Equipment::Barbell]);
 
     expect(array_column($result, 'name'))->toBe(['Sentadilla', 'Press de banca']);
+});
+
+it('evaluates each machine on its own', function () {
+    $red = ['gymMachineId' => 1, 'gymMachineName' => 'Roja'];
+    $gray = ['gymMachineId' => 2, 'gymMachineName' => 'Gris'];
+    // La Gris "pesa" más: mezclarlas dejaría en la Roja un récord viejo imbatible.
+    $sessions = [
+        stalledSession('2026-10-01', [[30, 10]], $gray),
+        stalledSession('2026-10-02', [[17, 10]], $red),
+        stalledSession('2026-10-20', [[18, 10]], $red),
+        stalledSession('2026-10-27', [[19, 10]], $red),
+        stalledSession('2026-11-03', [[20, 10]], $red),
+    ];
+
+    expect(stalledRun($sessions, [1 => Equipment::Cable]))->toBe([]);
+});
+
+it('names the machine of a stalled exercise', function () use ($plateau) {
+    $red = ['gymMachineId' => 1, 'gymMachineName' => 'Roja'];
+    $sessions = array_map(fn (array $session) => array_map(fn ($set) => statsSet([...(array) $set, ...$red]), $session), $plateau());
+
+    expect(stalledRun($sessions)[0]['gym_machine'])->toBe(['id' => 1, 'name' => 'Roja']);
 });

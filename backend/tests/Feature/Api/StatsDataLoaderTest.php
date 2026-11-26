@@ -5,6 +5,7 @@ use App\Enums\MuscleGroup;
 use App\Enums\SetType;
 use App\Models\BodyMetric;
 use App\Models\Exercise;
+use App\Models\GymMachine;
 use App\Models\User;
 use App\Models\Workout;
 use App\Models\WorkoutExercise;
@@ -106,4 +107,19 @@ it('flattens own cardio segments, optionally for one exercise', function () {
             durationSeconds: 2100, speedKmh: 5.5, inclinePct: 12.0, distanceKm: 3.2, avgHeartRate: 128, calories: 250,
         ))
         ->and($loader->cardioSegments($bike->id)->pluck('exerciseName')->all())->toBe(['Bicicleta']);
+});
+
+it('tells the machine of each set', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $exercise = Exercise::factory()->for($user)->create(['kind' => ExerciseKind::Strength]);
+    $red = GymMachine::factory()->for($user)->create(['name' => 'Roja']);
+    $workout = loggedWorkout($user, $exercise, '2026-11-02', [[17, 10, SetType::Normal]]);
+    WorkoutExercise::query()->where('workout_id', $workout->id)->update(['gym_machine_id' => $red->id]);
+    loggedWorkout($user, $exercise, '2026-11-03', [[40, 10, SetType::Normal]]);
+
+    $sets = app(StatsDataLoader::class)->sets();
+
+    expect($sets[0]->gymMachine())->toBe(['id' => $red->id, 'name' => 'Roja'])
+        ->and($sets[1]->gymMachine())->toBeNull();
 });

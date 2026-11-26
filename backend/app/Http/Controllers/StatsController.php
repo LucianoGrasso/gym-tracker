@@ -35,7 +35,7 @@ class StatsController extends Controller
         return $this->respond($request, [
             'exercise' => ['id' => $exercise->id, 'name' => $exercise->name, 'uses_bodyweight' => $exercise->uses_bodyweight, 'kind' => $exercise->kind],
             ...$progress->progress($sets, $request->from()),
-            'stalled' => $stalled->stalled($sets, $active, $request->today()->toDateString())[0] ?? null,
+            'stalled' => $stalled->stalled($sets, $active, $request->today()->toDateString()),
         ]);
     }
 

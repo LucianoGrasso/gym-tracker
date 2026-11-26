@@ -49,8 +49,8 @@ it('returns the progress of an exercise with its records, archived or not', func
         ->assertJsonPath('data.sessions.0.e1rm_kg', 101.33)
         ->assertJsonPath('data.sessions.0.total_reps', 39)
         ->assertJsonPath('data.sessions.0.bilbo.0.reps', 31)
-        ->assertJsonPath('data.records.heaviest.load_kg', 90.0)
-        ->assertJsonPath('data.records.heaviest.date', '2026-08-03');
+        ->assertJsonPath('data.records.0.heaviest.load_kg', 90.0)
+        ->assertJsonPath('data.records.0.heaviest.date', '2026-08-03');
 });
 
 it('hides the stats of an exercise of another user', function () {
@@ -158,14 +158,14 @@ it('requires a session for the stalled list', function () {
 });
 
 it('tells whether an exercise is stalled in its stats', function () {
-    $this->getJson("/api/stats/exercises/{$this->bench->id}")->assertOk()->assertJsonPath('data.stalled', null);
+    $this->getJson("/api/stats/exercises/{$this->bench->id}")->assertOk()->assertJsonPath('data.stalled', []);
 
     stalledBench($this->user, $this->bench);
 
     $this->getJson("/api/stats/exercises/{$this->bench->id}")
         ->assertOk()
-        ->assertJsonPath('data.stalled.best_date', '2026-10-01')
-        ->assertJsonPath('data.stalled.deload_kg', 87.5);
+        ->assertJsonPath('data.stalled.0.best_date', '2026-10-01')
+        ->assertJsonPath('data.stalled.0.deload_kg', 87.5);
 });
 
 it('returns the progress of a cardio exercise', function () {

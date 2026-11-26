@@ -21,7 +21,15 @@ final readonly class SetRow
         public ?float $bodyweightKg,
         /** @var list<MuscleGroup> cuentan ½ serie cada uno */
         public array $secondaryMuscles = [],
+        public ?int $gymMachineId = null,
+        public ?string $gymMachineName = null,
     ) {}
+
+    /** @return array{id: int, name: string}|null */
+    public function gymMachine(): ?array
+    {
+        return $this->gymMachineId === null ? null : ['id' => $this->gymMachineId, 'name' => (string) $this->gymMachineName];
+    }
 
     public function isWarmup(): bool
     {

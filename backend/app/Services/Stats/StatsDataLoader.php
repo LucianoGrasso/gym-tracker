@@ -26,6 +26,7 @@ final class StatsDataLoader
             ->join('workout_exercises as we', 'we.id', '=', 's.workout_exercise_id')
             ->join('workouts as w', 'w.id', '=', 'we.workout_id')
             ->join('exercises as e', 'e.id', '=', 'we.exercise_id')
+            ->leftJoin('gym_machines as gm', 'gm.id', '=', 'we.gym_machine_id')
             ->where('w.user_id', auth()->id())
             ->where('e.kind', ExerciseKind::Strength->value)
             ->when($exerciseId, fn ($query) => $query->where('we.exercise_id', $exerciseId))
@@ -36,6 +37,7 @@ final class StatsDataLoader
             ->get([
                 'w.id as workout_id', 'w.date', 'w.bodyweight_kg', 'we.exercise_id', 'e.name as exercise_name',
                 'e.muscle_group', 'e.secondary_muscles', 'e.uses_bodyweight', 's.set_type', 's.weight_kg', 's.reps',
+                'we.gym_machine_id', 'gm.name as gym_machine_name',
             ])
             ->map(function (object $row) use ($timeline) {
                 // SQLite guarda las fechas como "Y-m-d H:i:s"; Postgres como "Y-m-d".
@@ -53,6 +55,8 @@ final class StatsDataLoader
                     reps: (int) $row->reps,
                     bodyweightKg: $timeline->at($date, $row->bodyweight_kg === null ? null : (float) $row->bodyweight_kg),
                     secondaryMuscles: array_map(MuscleGroup::from(...), json_decode((string) ($row->secondary_muscles ?? '[]'), true) ?? []),
+                    gymMachineId: $row->gym_machine_id === null ? null : (int) $row->gym_machine_id,
+                    gymMachineName: $row->gym_machine_name,
                 );
             });
     }
