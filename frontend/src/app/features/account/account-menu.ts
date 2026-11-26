@@ -8,9 +8,9 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronDown, lucideLogOut, lucideUserPlus, lucideUserRound } from '@ng-icons/lucide';
+import { lucideCable, lucideChevronDown, lucideLogOut, lucideUserPlus, lucideUserRound } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { InvitationsApi } from '../../core/api/invitations-api';
 import { AuthService } from '../../core/auth/auth.service';
@@ -22,8 +22,8 @@ import { HealthShortcutSection } from './health-shortcut-section';
 /** Botón "Mi cuenta" con menú desplegable: datos del usuario, invitaciones y cerrar sesión. */
 @Component({
   selector: 'app-account-menu',
-  imports: [HlmButton, NgIcon, HealthShortcutSection],
-  providers: [provideIcons({ lucideChevronDown, lucideLogOut, lucideUserPlus, lucideUserRound })],
+  imports: [HlmButton, NgIcon, RouterLink, HealthShortcutSection],
+  providers: [provideIcons({ lucideCable, lucideChevronDown, lucideLogOut, lucideUserPlus, lucideUserRound })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'relative inline-block',
@@ -101,6 +101,17 @@ import { HealthShortcutSection } from './health-shortcut-section';
           <div class="my-4 border-t border-border"></div>
           <app-health-shortcut-section />
         }
+
+        <div class="my-4 border-t border-border"></div>
+        <a
+          routerLink="/maquinas"
+          role="menuitem"
+          class="flex h-11 w-full items-center gap-2 rounded-lg px-1 text-sm font-semibold"
+          (click)="open.set(false)"
+        >
+          <ng-icon name="lucideCable" size="18" aria-hidden="true" />
+          Máquinas del gimnasio
+        </a>
 
         <div class="my-4 border-t border-border"></div>
         <div class="flex items-center gap-3">

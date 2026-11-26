@@ -72,6 +72,13 @@ async function render(
 describe('AccountMenu', () => {
   afterEach(() => setNavigator({ share: undefined, clipboard: undefined }));
 
+  it('links to the gym machines page', async () => {
+    const { el, open } = await render();
+    await open();
+    const link = [...el.querySelectorAll('a')].find((a) => a.textContent?.includes('Máquinas del gimnasio'));
+    expect(link?.getAttribute('href')).toBe('/maquinas');
+  });
+
   it('opens from "Mi cuenta" with the user details and closes with Escape', async () => {
     const { el, settle, button, open } = await render();
     expect(el.querySelector('[role="menu"]')).toBeNull();

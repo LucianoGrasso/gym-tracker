@@ -66,6 +66,11 @@ export const routes: Routes = [
           },
         ],
       },
+      {
+        path: 'maquinas',
+        title: 'Máquinas · GymTracker',
+        loadComponent: () => import('./features/machines/machines-page').then((m) => m.MachinesPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
