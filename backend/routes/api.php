@@ -4,6 +4,7 @@ use App\Http\Controllers\BodyMetricController;
 use App\Http\Controllers\ExerciseController;
 use App\Http\Controllers\ExerciseHistoryController;
 use App\Http\Controllers\ExerciseLibraryController;
+use App\Http\Controllers\GymMachineController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HealthSyncController;
 use App\Http\Controllers\HealthTokenController;
@@ -64,6 +65,15 @@ Route::middleware(['auth:sanctum', 'demo.active', 'spa.only'])->group(function (
         Route::post('/exercises/{exercise}/restore', [ExerciseController::class, 'restore']);
         Route::get('/exercises/{exercise}/history', ExerciseHistoryController::class);
         Route::get('/stats/exercises/{exercise}', [StatsController::class, 'exercise']);
+    });
+
+    Route::get('/gym-machines', [GymMachineController::class, 'index']);
+    Route::post('/gym-machines', [GymMachineController::class, 'store']);
+    Route::middleware('can:manage,gymMachine')->group(function () {
+        Route::put('/gym-machines/{gymMachine}', [GymMachineController::class, 'update']);
+        Route::delete('/gym-machines/{gymMachine}', [GymMachineController::class, 'destroy']);
+        Route::post('/gym-machines/{gymMachine}/archive', [GymMachineController::class, 'archive']);
+        Route::post('/gym-machines/{gymMachine}/restore', [GymMachineController::class, 'restore']);
     });
 
     Route::get('/routine-templates', [RoutineTemplateController::class, 'index']);
