@@ -15,10 +15,12 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { ExercisesApi } from '../../core/api/exercises-api';
+import { GymMachinesApi } from '../../core/api/gym-machines-api';
 import { formatDate } from '../../core/format/format';
 import { cachedFetch } from '../../core/local-db/cached-fetch';
 import { LOCAL_DB } from '../../core/local-db/local-db';
 import type { Exercise } from '../../core/models/exercise';
+import type { GymMachine } from '../../core/models/gym-machine';
 import { RestTimerService } from '../../core/workout/rest-timer.service';
 import { isPending, parseDecimal } from '../../core/workout/set-suggestions';
 import { WorkoutSessionService } from '../../core/workout/workout-session.service';
@@ -85,6 +87,7 @@ import { AppSkeleton } from '../../shared/ui/app-skeleton';
             } @else {
               <app-exercise-card
                 [item]="item"
+                [machines]="machines()"
                 [finished]="!isActive()"
                 [current]="item.id === currentId()"
               />
@@ -183,6 +186,7 @@ export class WorkoutPage implements OnInit {
   protected readonly sessions = inject(WorkoutSessionService);
   private readonly timer = inject(RestTimerService);
   private readonly exercisesApi = inject(ExercisesApi);
+  private readonly machinesApi = inject(GymMachinesApi);
   private readonly db = inject(LOCAL_DB);
   private readonly router = inject(Router);
   private readonly health = inject(HealthStore);
@@ -203,6 +207,8 @@ export class WorkoutPage implements OnInit {
   protected readonly picking = signal(false);
   protected readonly picked = signal<number | null>(null);
   private readonly exercises = signal<Exercise[]>([]);
+  /** Máquinas del gimnasio: la tarjeta pregunta en cuál estás si hay dos o más del mismo equipo. */
+  protected readonly machines = signal<GymMachine[]>([]);
   protected readonly available = computed(() => {
     const used = new Set(this.session()?.exercises.map((e) => e.exercise.id));
     return this.exercises().filter((e) => !used.has(e.id));
@@ -211,6 +217,8 @@ export class WorkoutPage implements OnInit {
   async ngOnInit(): Promise<void> {
     try {
       await this.sessions.open(this.id());
+      this.machines.set(await cachedFetch(this.db, 'gym-machines', () => this.machinesApi.list()).catch(() => []));
+      if (this.isActive()) await this.sessions.autoAssignMachines(this.machines());
     } catch (e) {
       this.error.set(apiErrorMessage(e));
     }
@@ -235,6 +243,7 @@ export class WorkoutPage implements OnInit {
     const exercise = this.exercises().find((e) => e.id === id);
     if (!exercise) return;
     await this.sessions.addExercise(exercise);
+    await this.sessions.autoAssignMachines(this.machines());
     this.picking.set(false);
   }
 

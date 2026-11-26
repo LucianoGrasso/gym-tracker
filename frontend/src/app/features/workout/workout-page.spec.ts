@@ -10,6 +10,8 @@ import { RestTimerService } from '../../core/workout/rest-timer.service';
 import { WorkoutSessionService } from '../../core/workout/workout-session.service';
 import { HealthStore } from '../../core/health/health-store';
 import { WorkoutPage } from './workout-page';
+import { GymMachinesApi } from '../../core/api/gym-machines-api';
+import type { GymMachine } from '../../core/models/gym-machine';
 
 const set = (): WorkoutSet => ({
   id: crypto.randomUUID(), set_number: 1, set_type: 'normal', weight_kg: 40, reps: 10, side: 'both', rir: null, pain_level: null, notes: null,
@@ -21,7 +23,7 @@ const item = (id: string, position: number, overrides: Partial<SessionExercise> 
   rest_seconds: 120, notes: null, last_performance: null, sets: [], ...overrides,
 });
 
-async function render(exercises: SessionExercise[], active = true) {
+async function render(exercises: SessionExercise[], active = true, machines: GymMachine[] = []) {
   const session = signal<Session>({
     id: 'w1', routine_day_id: 1, name: 'Lunes', date: '2026-11-16', started_at: '2026-11-16T10:00:00Z',
     finished_at: active ? null : '2026-11-16T11:00:00Z', bodyweight_kg: null, notes: null, exercises,
@@ -31,6 +33,8 @@ async function render(exercises: SessionExercise[], active = true) {
     endExercise: vi.fn(), resumeExercise: vi.fn(), doNow: vi.fn(),
     addSet: vi.fn(), updateSet: vi.fn(), deleteSet: vi.fn(), removeExercise: vi.fn(),
     finish: vi.fn().mockResolvedValue(undefined),
+    autoAssignMachines: vi.fn().mockResolvedValue(undefined),
+    setMachine: vi.fn().mockResolvedValue(undefined),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -39,6 +43,7 @@ async function render(exercises: SessionExercise[], active = true) {
       { provide: LOCAL_DB, useValue: new LocalDb(`test-${crypto.randomUUID()}`) },
       { provide: WorkoutSessionService, useValue: sessions },
       { provide: RestTimerService, useValue: { start: vi.fn(), stop: vi.fn() } },
+      { provide: GymMachinesApi, useValue: { list: vi.fn().mockResolvedValue(machines) } },
     ],
   });
   const fixture = TestBed.createComponent(WorkoutPage);
@@ -49,6 +54,22 @@ async function render(exercises: SessionExercise[], active = true) {
     Array.from(el.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.textContent!.trim() === label);
   return { fixture, el, sessions, buttons };
 }
+
+describe('WorkoutPage machines', () => {
+  it('loads the gym machines, auto-assigns single ones and asks on the card', async () => {
+    const machines: GymMachine[] = [
+      { id: 1, name: 'Roja', equipment: 'cable', archived_at: null, has_history: false },
+      { id: 2, name: 'Gris', equipment: 'cable', archived_at: null, has_history: false },
+    ];
+    const cable = item('a', 0);
+    const { el, sessions, fixture } = await render([{ ...cable, exercise: { ...cable.exercise, equipment: 'cable' } }], true, machines);
+
+    // ngOnInit es async (Dexie + API): esperar a que termine.
+    await vi.waitFor(() => expect(sessions.autoAssignMachines).toHaveBeenCalledWith(machines));
+    await fixture.whenStable();
+    expect(el.textContent).toContain('¿En qué máquina?');
+  });
+});
 
 describe('WorkoutPage session flow', () => {
   it('offers to end the current exercise and to do the waiting ones now', async () => {

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
+import type { GymMachine } from '../../core/models/gym-machine';
 import type { SessionExercise } from '../../core/models/workout';
 import { RestTimerService } from '../../core/workout/rest-timer.service';
 import { WorkoutSessionService } from '../../core/workout/workout-session.service';
@@ -56,13 +57,14 @@ const dumbbellPress: SessionExercise = {
   },
 };
 
-async function render(finished = false, data: SessionExercise = item) {
+async function render(finished = false, data: SessionExercise = item, machines: GymMachine[] = []) {
   const sessions = {
     addSet: vi.fn().mockResolvedValue(undefined),
     session: () => ({ id: 'w1' }),
     updateSet: vi.fn(),
     deleteSet: vi.fn(),
     removeExercise: vi.fn(),
+    setMachine: vi.fn().mockResolvedValue(undefined),
   };
   const timer = { start: vi.fn() };
   TestBed.configureTestingModule({
@@ -74,12 +76,15 @@ async function render(finished = false, data: SessionExercise = item) {
   const fixture = TestBed.createComponent(ExerciseCard);
   fixture.componentRef.setInput('item', data);
   fixture.componentRef.setInput('finished', finished);
+  fixture.componentRef.setInput('machines', machines);
   await fixture.whenStable();
   return { fixture, sessions, timer, el: fixture.nativeElement as HTMLElement };
 }
 
 const button = (el: HTMLElement, text: string) =>
-  Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text)!;
+  Array.from(el.querySelectorAll('button')).find(
+    (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
+  )!;
 
 describe('ExerciseCard', () => {
   it('suggests the next weight and prefills it', async () => {
@@ -206,5 +211,51 @@ describe('ExerciseCard', () => {
     button(el, 'Guardar serie').click();
     await fixture.whenStable();
     expect(timer.start).not.toHaveBeenCalled();
+  });
+});
+
+const red: GymMachine = { id: 1, name: 'Roja', equipment: 'cable', archived_at: null, has_history: true };
+const gray: GymMachine = { id: 2, name: 'Gris', equipment: 'cable', archived_at: null, has_history: true };
+const cablePulldown: SessionExercise = {
+  ...dumbbellPress,
+  id: 'we3',
+  exercise: { ...dumbbellPress.exercise, id: 3, name: 'Jalón en polea', equipment: 'cable' },
+};
+
+describe('ExerciseCard machines', () => {
+  it('asks for the machine before the first set', async () => {
+    const { el, fixture, sessions } = await render(false, cablePulldown, [red, gray]);
+    expect(el.textContent).toContain('¿En qué máquina?');
+    expect(button(el, 'Guardar serie')).toBeUndefined();
+
+    button(el, 'Roja').click();
+    await fixture.whenStable();
+    expect(sessions.setMachine).toHaveBeenCalledWith('we3', red);
+  });
+
+  it('does not ask without machines of that equipment', async () => {
+    const { el } = await render(false, cablePulldown, []);
+    expect(el.textContent).not.toContain('¿En qué máquina?');
+    expect(button(el, 'Guardar serie')).toBeDefined();
+  });
+
+  it('shows the chosen machine and lets you change it', async () => {
+    const chosen = { ...cablePulldown, gym_machine: { id: 1, name: 'Roja' } };
+    const { el, fixture, sessions } = await render(false, chosen, [red, gray]);
+    const chip = button(el, 'Máquina: Roja');
+    expect(chip).toBeDefined();
+    expect(button(el, 'Guardar serie')).toBeDefined();
+
+    chip.click();
+    await fixture.whenStable();
+    button(el, 'Gris').click();
+    await fixture.whenStable();
+    expect(sessions.setMachine).toHaveBeenCalledWith('we3', gray);
+  });
+
+  it('explains when the reference comes from sessions without machine', async () => {
+    const chosen = { ...cablePulldown, gym_machine: { id: 2, name: 'Gris' }, reference_fallback: true };
+    const { el } = await render(false, chosen, [red, gray]);
+    expect(el.textContent).toContain('Sin registros en la Gris · referencia: sesión sin máquina del 10/11/2026');
   });
 });
