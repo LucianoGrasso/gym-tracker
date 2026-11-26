@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Exercise;
+use App\Models\GymMachine;
 use App\Models\Routine;
 use App\Models\RoutineDay;
 use App\Models\RoutineDayExercise;
@@ -85,4 +86,23 @@ it('returns 404 for a day outside the active routine', function () {
     $day = RoutineDay::factory()->for($inactive)->create(['weekday' => 1]);
 
     $this->getJson("/api/today?day={$day->id}")->assertNotFound();
+});
+
+it('returns the last performance per machine', function () {
+    $red = GymMachine::factory()->for($this->user)->create(['name' => 'Roja']);
+    foreach ([['2026-10-20', null, 40.0], ['2026-10-27', $red->id, 17.0]] as [$date, $machineId, $kg]) {
+        $workout = Workout::factory()->for($this->user)->create(['date' => $date]);
+        $item = WorkoutExercise::factory()->create(['workout_id' => $workout->id, 'exercise_id' => $this->bench->id, 'gym_machine_id' => $machineId]);
+        WorkoutSet::factory()->create(['workout_exercise_id' => $item->id, 'weight_kg' => $kg, 'reps' => 10]);
+    }
+    $this->travelTo(Carbon::parse('2026-11-02 15:00:00', 'UTC'));
+
+    $response = $this->getJson('/api/today')->assertOk();
+
+    $byMachine = collect($response->json('data.day.exercises.0.last_performance_by_machine'))->keyBy('gym_machine_id');
+    expect($byMachine)->toHaveCount(2)
+        ->and($byMachine[$red->id]['session']['sets'][0]['weight_kg'])->toEqual(17)
+        ->and($byMachine[$red->id]['session']['gym_machine']['name'])->toBe('Roja')
+        ->and($byMachine['']['session']['sets'][0]['weight_kg'])->toEqual(40);
+    $response->assertJsonPath('data.day.exercises.0.last_performance.date', '2026-10-27');
 });

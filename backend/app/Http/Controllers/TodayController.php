@@ -7,6 +7,7 @@ use App\Http\Resources\RoutineDayExerciseResource;
 use App\Models\Routine;
 use App\Models\RoutineDay;
 use App\Models\RoutineDayExercise;
+use App\Models\WorkoutExercise;
 use App\Services\LastPerformanceService;
 use App\Services\TodaySuggestion;
 use Illuminate\Http\JsonResponse;
@@ -43,7 +44,9 @@ class TodayController extends Controller
     private function dayWithLastPerformance(RoutineDay $day, LastPerformanceService $lastPerformance): array
     {
         $day->load('exercises.exercise');
-        $last = $lastPerformance->forExercises($day->exercises->pluck('exercise_id')->unique()->values()->all());
+        $exerciseIds = $day->exercises->pluck('exercise_id')->unique()->values()->all();
+        $last = $lastPerformance->forExercises($exerciseIds);
+        $byMachine = $lastPerformance->forExercisesByMachine($exerciseIds);
 
         return [
             'id' => $day->id,
@@ -56,6 +59,12 @@ class TodayController extends Controller
                 'last_performance' => isset($last[$item->exercise_id])
                     ? (new ExerciseSessionResource($last[$item->exercise_id]))->resolve()
                     : null,
+                'last_performance_by_machine' => collect($byMachine[$item->exercise_id] ?? [])
+                    ->map(fn (WorkoutExercise $session, int $machineId) => [
+                        'gym_machine_id' => $machineId === 0 ? null : $machineId,
+                        'session' => (new ExerciseSessionResource($session))->resolve(),
+                    ])
+                    ->values(),
             ])->values(),
         ];
     }
