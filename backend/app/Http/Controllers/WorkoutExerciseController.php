@@ -22,7 +22,7 @@ class WorkoutExerciseController extends Controller
         $model = $existing ?? new WorkoutExercise(['id' => $id]);
         $model->fill($request->validated())->save();
 
-        return new WorkoutExerciseResource($model->load('exercise'));
+        return new WorkoutExerciseResource($model->load(['exercise', 'gymMachine']));
     }
 
     public function destroy(string $workoutExercise): Response

@@ -26,7 +26,7 @@ class WorkoutController extends Controller
     public function show(string $workout): WorkoutResource
     {
         $model = Workout::query()
-            ->with(['routineDay', 'exercises.exercise', 'exercises.sets'])
+            ->with(['routineDay', 'exercises.exercise', 'exercises.sets', 'exercises.gymMachine'])
             ->findOrFail(strtolower($workout));
 
         return new WorkoutResource($model);

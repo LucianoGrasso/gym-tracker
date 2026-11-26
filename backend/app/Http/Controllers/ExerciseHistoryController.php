@@ -18,7 +18,7 @@ class ExerciseHistoryController extends Controller
             ->whereHas('sets')
             ->orderByDesc('workouts.date')
             ->orderByDesc('workouts.started_at')
-            ->with('sets')
+            ->with(['sets', 'gymMachine'])
             ->paginate(20);
 
         return ExerciseSessionResource::collection($sessions);

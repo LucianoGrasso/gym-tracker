@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Exercise;
+use App\Models\GymMachine;
 use App\Models\User;
 use App\Models\Workout;
 use App\Models\WorkoutExercise;
@@ -32,4 +33,18 @@ it('hides the history of other users exercises', function () {
     $this->actingAs(User::factory()->create())
         ->getJson('/api/exercises/'.Exercise::factory()->create()->id.'/history')
         ->assertNotFound();
+});
+
+it('tells the machine of each session', function () {
+    $user = User::factory()->create();
+    $exercise = Exercise::factory()->for($user)->create(['equipment' => 'cable']);
+    $red = GymMachine::factory()->for($user)->create(['name' => 'Roja']);
+    $workout = Workout::factory()->for($user)->create(['date' => '2026-10-01']);
+    $item = WorkoutExercise::factory()->create(['workout_id' => $workout->id, 'exercise_id' => $exercise->id, 'gym_machine_id' => $red->id]);
+    WorkoutSet::factory()->create(['workout_exercise_id' => $item->id]);
+
+    $this->actingAs($user)
+        ->getJson("/api/exercises/{$exercise->id}/history")
+        ->assertOk()
+        ->assertJsonPath('data.0.gym_machine', ['id' => $red->id, 'name' => 'Roja']);
 });

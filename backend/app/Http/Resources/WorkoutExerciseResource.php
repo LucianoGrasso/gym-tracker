@@ -13,6 +13,7 @@ class WorkoutExerciseResource extends JsonResource
             'id' => $this->id,
             'workout_id' => $this->workout_id,
             'exercise' => new ExerciseResource($this->whenLoaded('exercise')),
+            'gym_machine' => $this->resource->gymMachineRef(),
             'position' => $this->position,
             'target_sets' => $this->target_sets,
             'target_reps_min' => $this->target_reps_min,
