@@ -117,31 +117,33 @@ import { AppSkeleton } from '../../shared/ui/app-skeleton';
         }
       </div>
 
-      <section class="mt-4">
-        @if (picking()) {
-          <app-exercise-picker
-            [exercises]="available()"
-            [(value)]="picked"
-            [withLibrary]="true"
-            (adopted)="adopted($event)"
-            label="Ejercicio a agregar"
-          />
-          <button hlmBtn class="mt-2 h-12 w-full" [disabled]="picked() === null" (click)="addExercise(picked())">
-            Agregar
-          </button>
-          <button
-            type="button"
-            class="mt-2 text-sm text-muted-foreground underline"
-            (click)="picking.set(false)"
-          >
-            Cancelar
-          </button>
-        } @else {
-          <button hlmBtn variant="outline" class="h-12 w-full" (click)="startPicking()">
-            Agregar ejercicio
-          </button>
-        }
-      </section>
+      @if (isActive()) {
+        <section class="mt-4">
+          @if (picking()) {
+            <app-exercise-picker
+              [exercises]="available()"
+              [(value)]="picked"
+              [withLibrary]="true"
+              (adopted)="adopted($event)"
+              label="Ejercicio a agregar"
+            />
+            <button hlmBtn class="mt-2 h-12 w-full" [disabled]="picked() === null" (click)="addExercise(picked())">
+              Agregar
+            </button>
+            <button
+              type="button"
+              class="mt-2 text-sm text-muted-foreground underline"
+              (click)="picking.set(false)"
+            >
+              Cancelar
+            </button>
+          } @else {
+            <button hlmBtn variant="outline" class="h-12 w-full" (click)="startPicking()">
+              Agregar ejercicio
+            </button>
+          }
+        </section>
+      }
 
       @if (isActive()) {
         <section class="card mt-8 p-4">

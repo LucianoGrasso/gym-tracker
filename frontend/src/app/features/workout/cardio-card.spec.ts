@@ -18,7 +18,7 @@ const walk: SessionExercise = {
   last_performance: { workout_id: 'w0', date: '2026-11-12', sets: [segment()] }, sets: [],
 };
 
-async function render(data: SessionExercise = walk) {
+async function render(data: SessionExercise = walk, finished = false) {
   const sessions = { addSet: vi.fn().mockResolvedValue({ id: 'new' }), updateSet: vi.fn(), deleteSet: vi.fn(), removeExercise: vi.fn() };
   const timer = { start: vi.fn() };
   TestBed.configureTestingModule({
@@ -29,6 +29,7 @@ async function render(data: SessionExercise = walk) {
   });
   const fixture = TestBed.createComponent(CardioCard);
   fixture.componentRef.setInput('item', data);
+  fixture.componentRef.setInput('finished', finished);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
   const button = (label: string) =>
@@ -80,5 +81,18 @@ describe('CardioCard', () => {
     button('Guardar tramo').click();
     await fixture.whenStable();
     expect(sessions.addSet).toHaveBeenCalledWith('we1', expect.objectContaining({ avg_heart_rate: 128 }));
+  });
+});
+
+describe('CardioCard in a past workout', () => {
+  it('only shows the segments, without editing', async () => {
+    const { el, fixture, button } = await render({ ...walk, sets: [segment()] }, true);
+    expect(el.textContent).toContain('35 min');
+    expect(button('Guardar tramo')).toBeUndefined();
+    expect(button('Borrar tramo')).toBeUndefined();
+
+    el.querySelector<HTMLElement>('ol li')!.querySelector<HTMLElement>('button, div')?.click();
+    await fixture.whenStable();
+    expect(button('Actualizar')).toBeUndefined();
   });
 });

@@ -114,224 +114,228 @@ import { SELECT_CLASS } from '../../shared/ui/form-styles';
                   <ng-icon name="lucideCheck" size="20" class="set-check text-primary" aria-hidden="true" />
                 }
               </button>
-              <button
-                hlmBtn
-                variant="ghost"
-                size="icon-lg"
-                class="text-muted-foreground"
-                (click)="removeSet(set)"
-                aria-label="Borrar serie"
-              >
-                <ng-icon name="lucideX" />
-              </button>
+              @if (!finished()) {
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-lg"
+                  class="text-muted-foreground"
+                  (click)="removeSet(set)"
+                  aria-label="Borrar serie"
+                >
+                  <ng-icon name="lucideX" />
+                </button>
+              }
             </li>
           }
         </ol>
       }
 
-      @if (askMachine()) {
-        <section
-          class="rounded-xl border border-primary/40 bg-primary/10 p-3"
-          role="group"
-          [attr.aria-label]="'¿En qué máquina? ' + ex.exercise.name"
-        >
-          <p class="mb-2 font-semibold text-primary">¿En qué máquina?</p>
-          <div class="flex flex-wrap gap-2">
-            @for (m of candidates(); track m.id) {
-              <button hlmBtn variant="outline" class="h-12 min-w-24 flex-1 text-base" (click)="pickMachine(m)">
-                {{ m.name }}
-              </button>
-            }
-          </div>
-        </section>
-      } @else {
-        @if (!finished() && progressionText(); as copy) {
-          <div
-            class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 p-3"
-            role="status"
+      @if (!finished()) {
+        @if (askMachine()) {
+          <section
+            class="rounded-xl border border-primary/40 bg-primary/10 p-3"
+            role="group"
+            [attr.aria-label]="'¿En qué máquina? ' + ex.exercise.name"
           >
-            <div class="min-w-0">
-              <p class="font-semibold text-primary">📈 {{ copy.title }}</p>
-              <p class="num text-sm text-muted-foreground">{{ copy.detail }}</p>
+            <p class="mb-2 font-semibold text-primary">¿En qué máquina?</p>
+            <div class="flex flex-wrap gap-2">
+              @for (m of candidates(); track m.id) {
+                <button hlmBtn variant="outline" class="h-12 min-w-24 flex-1 text-base" (click)="pickMachine(m)">
+                  {{ m.name }}
+                </button>
+              }
             </div>
-            <button hlmBtn variant="ghost" size="sm" class="shrink-0" (click)="keepWeight.set(true)">
-              {{ copy.keep }}
-            </button>
-          </div>
-        }
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <span class="eyebrow mb-1.5 block">{{
-              ex.exercise.uses_bodyweight ? 'Peso extra (kg)' : 'Peso (kg)'
-            }}</span>
-            <div class="flex items-center rounded-xl border border-border bg-background">
-              <button
-                type="button"
-                class="h-14 w-12 shrink-0 text-2xl"
-                (click)="patch({ weight_kg: stepWeight(entry().weight_kg, -2.5) })"
-                aria-label="Restar 2,5 kg"
-              >
-                −
-              </button>
-              <input
-                class="num w-full min-w-0 bg-transparent text-center text-3xl font-bold outline-none"
-                inputmode="decimal"
-                aria-label="Peso"
-                [value]="formatNumber(entry().weight_kg)"
-                (change)="
-                  patch({ weight_kg: parseDecimal($any($event.target).value, entry().weight_kg) })
-                "
-              />
-              <button
-                type="button"
-                class="h-14 w-12 shrink-0 text-2xl"
-                (click)="patch({ weight_kg: stepWeight(entry().weight_kg, 2.5) })"
-                aria-label="Sumar 2,5 kg"
-              >
-                +
+          </section>
+        } @else {
+          @if (!finished() && progressionText(); as copy) {
+            <div
+              class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 p-3"
+              role="status"
+            >
+              <div class="min-w-0">
+                <p class="font-semibold text-primary">📈 {{ copy.title }}</p>
+                <p class="num text-sm text-muted-foreground">{{ copy.detail }}</p>
+              </div>
+              <button hlmBtn variant="ghost" size="sm" class="shrink-0" (click)="keepWeight.set(true)">
+                {{ copy.keep }}
               </button>
             </div>
-          </div>
-          <div>
-            <span class="eyebrow mb-1.5 block">Reps</span>
-            <div class="flex items-center rounded-xl border border-border bg-background">
-              <button
-                type="button"
-                class="h-14 w-12 shrink-0 text-2xl"
-                (click)="patch({ reps: stepReps(entry().reps, -1) })"
-                aria-label="Restar 1 rep"
-              >
-                −
-              </button>
-              <input
-                class="num w-full min-w-0 bg-transparent text-center text-3xl font-bold outline-none"
-                inputmode="numeric"
-                aria-label="Repeticiones"
-                [value]="entry().reps"
-                (change)="
-                  patch({ reps: Math.round(parseDecimal($any($event.target).value, entry().reps)) })
-                "
-              />
-              <button
-                type="button"
-                class="h-14 w-12 shrink-0 text-2xl"
-                (click)="patch({ reps: stepReps(entry().reps, 1) })"
-                aria-label="Sumar 1 rep"
-              >
-                +
-              </button>
+          }
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <span class="eyebrow mb-1.5 block">{{
+                ex.exercise.uses_bodyweight ? 'Peso extra (kg)' : 'Peso (kg)'
+              }}</span>
+              <div class="flex items-center rounded-xl border border-border bg-background">
+                <button
+                  type="button"
+                  class="h-14 w-12 shrink-0 text-2xl"
+                  (click)="patch({ weight_kg: stepWeight(entry().weight_kg, -2.5) })"
+                  aria-label="Restar 2,5 kg"
+                >
+                  −
+                </button>
+                <input
+                  class="num w-full min-w-0 bg-transparent text-center text-3xl font-bold outline-none"
+                  inputmode="decimal"
+                  aria-label="Peso"
+                  [value]="formatNumber(entry().weight_kg)"
+                  (change)="
+                    patch({ weight_kg: parseDecimal($any($event.target).value, entry().weight_kg) })
+                  "
+                />
+                <button
+                  type="button"
+                  class="h-14 w-12 shrink-0 text-2xl"
+                  (click)="patch({ weight_kg: stepWeight(entry().weight_kg, 2.5) })"
+                  aria-label="Sumar 2,5 kg"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <div>
+              <span class="eyebrow mb-1.5 block">Reps</span>
+              <div class="flex items-center rounded-xl border border-border bg-background">
+                <button
+                  type="button"
+                  class="h-14 w-12 shrink-0 text-2xl"
+                  (click)="patch({ reps: stepReps(entry().reps, -1) })"
+                  aria-label="Restar 1 rep"
+                >
+                  −
+                </button>
+                <input
+                  class="num w-full min-w-0 bg-transparent text-center text-3xl font-bold outline-none"
+                  inputmode="numeric"
+                  aria-label="Repeticiones"
+                  [value]="entry().reps"
+                  (change)="
+                    patch({ reps: Math.round(parseDecimal($any($event.target).value, entry().reps)) })
+                  "
+                />
+                <button
+                  type="button"
+                  class="h-14 w-12 shrink-0 text-2xl"
+                  (click)="patch({ reps: stepReps(entry().reps, 1) })"
+                  aria-label="Sumar 1 rep"
+                >
+                  +
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        @if (showMore()) {
-          <div class="mt-3 grid grid-cols-2 gap-3">
-            <label class="eyebrow flex flex-col gap-1.5"
-              >Tipo
-              <select
-                [class]="selectClass"
-                [value]="entry().set_type"
-                (change)="patch({ set_type: $any($event.target).value })"
-              >
-                @for (type of setTypes; track type) {
-                  <option [value]="type">{{ setTypeLabels[type] }}</option>
-                }
-              </select>
-            </label>
-            <label class="eyebrow flex flex-col gap-1.5"
-              >Lado
-              <select
-                [class]="selectClass"
-                [value]="entry().side"
-                (change)="patch({ side: $any($event.target).value })"
-              >
-                <option value="both">Ambos</option>
-                <option value="left">Izquierdo</option>
-                <option value="right">Derecho</option>
-              </select>
-            </label>
-            <label class="eyebrow flex flex-col gap-1.5"
-              >RIR
-              <select
-                [class]="selectClass"
-                [value]="entry().rir ?? ''"
-                (change)="patch({ rir: toNullableInt($any($event.target).value) })"
-              >
-                <option value="">—</option>
-                @for (n of zeroToFive; track n) {
-                  <option [value]="n">{{ n }}</option>
-                }
-              </select>
-            </label>
-            <label class="eyebrow flex flex-col gap-1.5"
-              >Molestia (0-10)
-              <select
-                [class]="selectClass"
-                [value]="entry().pain_level ?? ''"
-                (change)="patch({ pain_level: toNullableInt($any($event.target).value) })"
-              >
-                <option value="">—</option>
-                @for (n of zeroToTen; track n) {
-                  <option [value]="n">{{ n }}</option>
-                }
-              </select>
-            </label>
-            <label class="eyebrow col-span-2 flex flex-col gap-1.5"
-              >Nota
-              <input
-                hlmInput
-                class="h-12 text-base normal-case tracking-normal"
-                [value]="entry().notes ?? ''"
-                (change)="patch({ notes: $any($event.target).value || null })"
-              />
-            </label>
-          </div>
-        }
+          @if (showMore()) {
+            <div class="mt-3 grid grid-cols-2 gap-3">
+              <label class="eyebrow flex flex-col gap-1.5"
+                >Tipo
+                <select
+                  [class]="selectClass"
+                  [value]="entry().set_type"
+                  (change)="patch({ set_type: $any($event.target).value })"
+                >
+                  @for (type of setTypes; track type) {
+                    <option [value]="type">{{ setTypeLabels[type] }}</option>
+                  }
+                </select>
+              </label>
+              <label class="eyebrow flex flex-col gap-1.5"
+                >Lado
+                <select
+                  [class]="selectClass"
+                  [value]="entry().side"
+                  (change)="patch({ side: $any($event.target).value })"
+                >
+                  <option value="both">Ambos</option>
+                  <option value="left">Izquierdo</option>
+                  <option value="right">Derecho</option>
+                </select>
+              </label>
+              <label class="eyebrow flex flex-col gap-1.5"
+                >RIR
+                <select
+                  [class]="selectClass"
+                  [value]="entry().rir ?? ''"
+                  (change)="patch({ rir: toNullableInt($any($event.target).value) })"
+                >
+                  <option value="">—</option>
+                  @for (n of zeroToFive; track n) {
+                    <option [value]="n">{{ n }}</option>
+                  }
+                </select>
+              </label>
+              <label class="eyebrow flex flex-col gap-1.5"
+                >Molestia (0-10)
+                <select
+                  [class]="selectClass"
+                  [value]="entry().pain_level ?? ''"
+                  (change)="patch({ pain_level: toNullableInt($any($event.target).value) })"
+                >
+                  <option value="">—</option>
+                  @for (n of zeroToTen; track n) {
+                    <option [value]="n">{{ n }}</option>
+                  }
+                </select>
+              </label>
+              <label class="eyebrow col-span-2 flex flex-col gap-1.5"
+                >Nota
+                <input
+                  hlmInput
+                  class="h-12 text-base normal-case tracking-normal"
+                  [value]="entry().notes ?? ''"
+                  (change)="patch({ notes: $any($event.target).value || null })"
+                />
+              </label>
+            </div>
+          }
 
-        <button
-          type="button"
-          class="mt-3 h-12 rounded-full border px-4 text-base font-semibold tracking-wide uppercase"
-          [attr.aria-pressed]="warmup()"
-          [class.bg-primary]="warmup()"
-          [class.border-primary]="warmup()"
-          [class.text-primary-foreground]="warmup()"
-          [class.border-border]="!warmup()"
-          [class.text-muted-foreground]="!warmup()"
-          (click)="toggleWarmup()"
-        >
-          Calentamiento
-        </button>
-
-        <div class="mt-3 flex gap-2">
-          <button hlmBtn variant="ghost" class="h-14" (click)="showMore.set(!showMore())">
-            {{ showMore() ? 'Menos' : 'Más' }}
-          </button>
-          <button
-            hlmBtn
-            variant="outline"
-            class="h-14"
-            (click)="copyPrevious()"
-            [disabled]="!ex.sets.length"
-          >
-            Copiar anterior
-          </button>
-          <button
-            hlmBtn
-            class="num h-14 flex-1 text-xl font-bold tracking-wide uppercase"
-            (click)="save()"
-          >
-            {{ savedFlash() ? '✓ Guardada' : editingSetId() ? 'Actualizar' : 'Guardar serie' }}
-          </button>
-        </div>
-        @if (editingSetId()) {
           <button
             type="button"
-            class="mt-2 text-sm text-muted-foreground underline"
-            (click)="cancelEdit()"
+            class="mt-3 h-12 rounded-full border px-4 text-base font-semibold tracking-wide uppercase"
+            [attr.aria-pressed]="warmup()"
+            [class.bg-primary]="warmup()"
+            [class.border-primary]="warmup()"
+            [class.text-primary-foreground]="warmup()"
+            [class.border-border]="!warmup()"
+            [class.text-muted-foreground]="!warmup()"
+            (click)="toggleWarmup()"
           >
-            Cancelar edición
+            Calentamiento
           </button>
+
+          <div class="mt-3 flex gap-2">
+            <button hlmBtn variant="ghost" class="h-14" (click)="showMore.set(!showMore())">
+              {{ showMore() ? 'Menos' : 'Más' }}
+            </button>
+            <button
+              hlmBtn
+              variant="outline"
+              class="h-14"
+              (click)="copyPrevious()"
+              [disabled]="!ex.sets.length"
+            >
+              Copiar anterior
+            </button>
+            <button
+              hlmBtn
+              class="num h-14 flex-1 text-xl font-bold tracking-wide uppercase"
+              (click)="save()"
+            >
+              {{ savedFlash() ? '✓ Guardada' : editingSetId() ? 'Actualizar' : 'Guardar serie' }}
+            </button>
+          </div>
+          @if (editingSetId()) {
+            <button
+              type="button"
+              class="mt-2 text-sm text-muted-foreground underline"
+              (click)="cancelEdit()"
+            >
+              Cancelar edición
+            </button>
+          }
         }
       }
     </article>
@@ -439,6 +443,7 @@ export class ExerciseCard {
   }
 
   protected edit(set: WorkoutSet): void {
+    if (this.finished()) return;
     this.editingSetId.set(set.id);
     this.entry.set(toSetInput(set));
   }

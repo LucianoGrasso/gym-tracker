@@ -71,6 +71,13 @@ describe('WorkoutPage machines', () => {
   });
 });
 
+describe('WorkoutPage past workout', () => {
+  it('is read-only: no adding exercises', async () => {
+    const { buttons } = await render([item('a', 0, { sets: [set()] })], false);
+    expect(buttons('Agregar ejercicio')).toHaveLength(0);
+  });
+});
+
 describe('WorkoutPage session flow', () => {
   it('offers to end the current exercise and to do the waiting ones now', async () => {
     const { buttons, sessions } = await render([item('a', 0, { sets: [set(), set(), set()] }), item('b', 1), item('c', 2)]);

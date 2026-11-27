@@ -60,151 +60,155 @@ import { ConfirmService } from '../../shared/ui/confirm-dialog';
                 <span class="w-5 text-base text-muted-foreground">{{ i + 1 }}</span>
                 <span class="text-lg font-semibold">{{ line(set) }}</span>
               </button>
-              <button
-                hlmBtn
-                variant="ghost"
-                size="icon-lg"
-                class="text-muted-foreground"
-                (click)="removeSet(set)"
-                aria-label="Borrar tramo"
-              >
-                <ng-icon name="lucideX" />
-              </button>
+              @if (!finished()) {
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-lg"
+                  class="text-muted-foreground"
+                  (click)="removeSet(set)"
+                  aria-label="Borrar tramo"
+                >
+                  <ng-icon name="lucideX" />
+                </button>
+              }
             </li>
           }
         </ol>
         <p class="num mb-4 text-base font-semibold">{{ total() }}</p>
       }
 
-      <div class="grid grid-cols-3 gap-2">
-        <div>
-          <span class="eyebrow mb-1.5 block">Minutos</span>
-          <div class="flex items-center rounded-xl border border-border bg-background">
-            <button
-              type="button"
-              class="h-14 w-9 shrink-0 text-2xl"
-              aria-label="Restar 1 min"
-              (click)="patch({ duration_seconds: stepMinutes(seconds(), -1) })"
-            >
-              −
-            </button>
-            <input
-              class="num w-full min-w-0 bg-transparent text-center text-2xl font-bold outline-none"
-              inputmode="decimal"
-              aria-label="Duración (min)"
-              [value]="formatNumber(seconds() / 60)"
-              (change)="setMinutes($any($event.target).value)"
-            />
-            <button
-              type="button"
-              class="h-14 w-9 shrink-0 text-2xl"
-              aria-label="Sumar 1 min"
-              (click)="patch({ duration_seconds: stepMinutes(seconds(), 1) })"
-            >
-              +
-            </button>
+      @if (!finished()) {
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <span class="eyebrow mb-1.5 block">Minutos</span>
+            <div class="flex items-center rounded-xl border border-border bg-background">
+              <button
+                type="button"
+                class="h-14 w-9 shrink-0 text-2xl"
+                aria-label="Restar 1 min"
+                (click)="patch({ duration_seconds: stepMinutes(seconds(), -1) })"
+              >
+                −
+              </button>
+              <input
+                class="num w-full min-w-0 bg-transparent text-center text-2xl font-bold outline-none"
+                inputmode="decimal"
+                aria-label="Duración (min)"
+                [value]="formatNumber(seconds() / 60)"
+                (change)="setMinutes($any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="h-14 w-9 shrink-0 text-2xl"
+                aria-label="Sumar 1 min"
+                (click)="patch({ duration_seconds: stepMinutes(seconds(), 1) })"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div>
+            <span class="eyebrow mb-1.5 block">km/h</span>
+            <div class="flex items-center rounded-xl border border-border bg-background">
+              <button
+                type="button"
+                class="h-14 w-9 shrink-0 text-2xl"
+                aria-label="Restar 0,5 km/h"
+                (click)="patch({ speed_kmh: stepHalf(entry().speed_kmh ?? null, -0.5) })"
+              >
+                −
+              </button>
+              <input
+                class="num w-full min-w-0 bg-transparent text-center text-2xl font-bold outline-none"
+                inputmode="decimal"
+                aria-label="Velocidad (km/h)"
+                [value]="show(entry().speed_kmh)"
+                (change)="patch({ speed_kmh: optional($any($event.target).value) })"
+              />
+              <button
+                type="button"
+                class="h-14 w-9 shrink-0 text-2xl"
+                aria-label="Sumar 0,5 km/h"
+                (click)="patch({ speed_kmh: stepHalf(entry().speed_kmh ?? null, 0.5) })"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div>
+            <span class="eyebrow mb-1.5 block">Incl. %</span>
+            <div class="flex items-center rounded-xl border border-border bg-background">
+              <button
+                type="button"
+                class="h-14 w-9 shrink-0 text-2xl"
+                aria-label="Restar 0,5 %"
+                (click)="patch({ incline_pct: stepHalf(entry().incline_pct ?? null, -0.5) })"
+              >
+                −
+              </button>
+              <input
+                class="num w-full min-w-0 bg-transparent text-center text-2xl font-bold outline-none"
+                inputmode="decimal"
+                aria-label="Inclinación (%)"
+                [value]="show(entry().incline_pct)"
+                (change)="patch({ incline_pct: optional($any($event.target).value) })"
+              />
+              <button
+                type="button"
+                class="h-14 w-9 shrink-0 text-2xl"
+                aria-label="Sumar 0,5 %"
+                (click)="patch({ incline_pct: stepHalf(entry().incline_pct ?? null, 0.5) })"
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
-        <div>
-          <span class="eyebrow mb-1.5 block">km/h</span>
-          <div class="flex items-center rounded-xl border border-border bg-background">
-            <button
-              type="button"
-              class="h-14 w-9 shrink-0 text-2xl"
-              aria-label="Restar 0,5 km/h"
-              (click)="patch({ speed_kmh: stepHalf(entry().speed_kmh ?? null, -0.5) })"
-            >
-              −
-            </button>
-            <input
-              class="num w-full min-w-0 bg-transparent text-center text-2xl font-bold outline-none"
-              inputmode="decimal"
-              aria-label="Velocidad (km/h)"
-              [value]="show(entry().speed_kmh)"
-              (change)="patch({ speed_kmh: optional($any($event.target).value) })"
-            />
-            <button
-              type="button"
-              class="h-14 w-9 shrink-0 text-2xl"
-              aria-label="Sumar 0,5 km/h"
-              (click)="patch({ speed_kmh: stepHalf(entry().speed_kmh ?? null, 0.5) })"
-            >
-              +
-            </button>
-          </div>
-        </div>
-        <div>
-          <span class="eyebrow mb-1.5 block">Incl. %</span>
-          <div class="flex items-center rounded-xl border border-border bg-background">
-            <button
-              type="button"
-              class="h-14 w-9 shrink-0 text-2xl"
-              aria-label="Restar 0,5 %"
-              (click)="patch({ incline_pct: stepHalf(entry().incline_pct ?? null, -0.5) })"
-            >
-              −
-            </button>
-            <input
-              class="num w-full min-w-0 bg-transparent text-center text-2xl font-bold outline-none"
-              inputmode="decimal"
-              aria-label="Inclinación (%)"
-              [value]="show(entry().incline_pct)"
-              (change)="patch({ incline_pct: optional($any($event.target).value) })"
-            />
-            <button
-              type="button"
-              class="h-14 w-9 shrink-0 text-2xl"
-              aria-label="Sumar 0,5 %"
-              (click)="patch({ incline_pct: stepHalf(entry().incline_pct ?? null, 0.5) })"
-            >
-              +
-            </button>
-          </div>
-        </div>
-      </div>
 
-      <div class="mt-3 grid grid-cols-3 gap-2">
-          <label class="eyebrow flex flex-col gap-1.5"
-            >Distancia (km)
-            <input
-              class="num h-12 rounded-xl border border-border bg-background px-3 text-lg normal-case tracking-normal"
-              inputmode="decimal"
-              aria-label="Distancia (km)"
-              [value]="show(entry().distance_km)"
-              (change)="patch({ distance_km: optional($any($event.target).value) })"
-            />
-          </label>
-          <label class="eyebrow flex flex-col gap-1.5"
-            >FC prom.
-            <input
-              class="num h-12 rounded-xl border border-border bg-background px-3 text-lg normal-case tracking-normal"
-              inputmode="numeric"
-              aria-label="FC promedio"
-              [value]="show(entry().avg_heart_rate)"
-              (change)="patch({ avg_heart_rate: optionalInt($any($event.target).value) })"
-            />
-          </label>
-          <label class="eyebrow flex flex-col gap-1.5"
-            >Calorías
-            <input
-              class="num h-12 rounded-xl border border-border bg-background px-3 text-lg normal-case tracking-normal"
-              inputmode="numeric"
-              aria-label="Calorías"
-              [value]="show(entry().calories)"
-              (change)="patch({ calories: optionalInt($any($event.target).value) })"
-            />
-          </label>
-      </div>
+        <div class="mt-3 grid grid-cols-3 gap-2">
+            <label class="eyebrow flex flex-col gap-1.5"
+              >Distancia (km)
+              <input
+                class="num h-12 rounded-xl border border-border bg-background px-3 text-lg normal-case tracking-normal"
+                inputmode="decimal"
+                aria-label="Distancia (km)"
+                [value]="show(entry().distance_km)"
+                (change)="patch({ distance_km: optional($any($event.target).value) })"
+              />
+            </label>
+            <label class="eyebrow flex flex-col gap-1.5"
+              >FC prom.
+              <input
+                class="num h-12 rounded-xl border border-border bg-background px-3 text-lg normal-case tracking-normal"
+                inputmode="numeric"
+                aria-label="FC promedio"
+                [value]="show(entry().avg_heart_rate)"
+                (change)="patch({ avg_heart_rate: optionalInt($any($event.target).value) })"
+              />
+            </label>
+            <label class="eyebrow flex flex-col gap-1.5"
+              >Calorías
+              <input
+                class="num h-12 rounded-xl border border-border bg-background px-3 text-lg normal-case tracking-normal"
+                inputmode="numeric"
+                aria-label="Calorías"
+                [value]="show(entry().calories)"
+                (change)="patch({ calories: optionalInt($any($event.target).value) })"
+              />
+            </label>
+        </div>
 
-      <div class="mt-3 flex gap-2">
-        <button hlmBtn class="num h-14 flex-1 text-xl font-bold tracking-wide uppercase" (click)="save()">
-          {{ editingSetId() ? 'Actualizar' : 'Guardar tramo' }}
-        </button>
-      </div>
-      @if (editingSetId()) {
-        <button type="button" class="mt-2 text-sm text-muted-foreground underline" (click)="cancelEdit()">
-          Cancelar edición
-        </button>
+        <div class="mt-3 flex gap-2">
+          <button hlmBtn class="num h-14 flex-1 text-xl font-bold tracking-wide uppercase" (click)="save()">
+            {{ editingSetId() ? 'Actualizar' : 'Guardar tramo' }}
+          </button>
+        </div>
+        @if (editingSetId()) {
+          <button type="button" class="mt-2 text-sm text-muted-foreground underline" (click)="cancelEdit()">
+            Cancelar edición
+          </button>
+        }
       }
     </article>
   `,
@@ -268,6 +272,7 @@ export class CardioCard {
   }
 
   protected edit(set: WorkoutSet): void {
+    if (this.finished()) return;
     this.editingSetId.set(set.id);
     this.entry.set(toSetInput(set));
   }

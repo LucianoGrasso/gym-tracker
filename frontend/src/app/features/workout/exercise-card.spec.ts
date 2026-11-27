@@ -206,12 +206,6 @@ describe('ExerciseCard', () => {
     expect(el.textContent).toContain('✓ Guardada');
   });
 
-  it('does not start the timer when editing a finished session', async () => {
-    const { el, fixture, timer } = await render(true);
-    button(el, 'Guardar serie').click();
-    await fixture.whenStable();
-    expect(timer.start).not.toHaveBeenCalled();
-  });
 });
 
 const red: GymMachine = { id: 1, name: 'Roja', equipment: 'cable', archived_at: null, has_history: true };
@@ -257,5 +251,20 @@ describe('ExerciseCard machines', () => {
     const chosen = { ...cablePulldown, gym_machine: { id: 2, name: 'Gris' }, reference_fallback: true };
     const { el } = await render(false, chosen, [red, gray]);
     expect(el.textContent).toContain('Sin registros en la Gris · referencia: sesión sin máquina del 10/11/2026');
+  });
+});
+
+describe('ExerciseCard in a past workout', () => {
+  it('only shows the sets, without editing', async () => {
+    const logged = { ...dumbbellPress.last_performance!.sets[0], id: 't1' };
+    const { el, fixture } = await render(true, { ...dumbbellPress, sets: [logged] });
+    expect(el.textContent).toContain('12');
+    expect(button(el, 'Guardar serie')).toBeUndefined();
+    expect(button(el, 'Borrar serie')).toBeUndefined();
+    expect(button(el, 'Calentamiento')).toBeUndefined();
+
+    el.querySelector<HTMLElement>('ol li')!.querySelector<HTMLElement>('button, div')?.click();
+    await fixture.whenStable();
+    expect(button(el, 'Actualizar')).toBeUndefined();
   });
 });
