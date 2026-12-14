@@ -1,21 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
-import { HlmButton } from '@spartan-ng/helm/button';
+import { lucideChevronLeft, lucideChevronRight, lucideX } from '@ng-icons/lucide';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { WorkoutsApi } from '../../core/api/workouts-api';
-import { formatDate } from '../../core/format/format';
-import { formatHealth } from '../../core/health/health-format';
+import { localToday } from '../../core/format/format';
 import type { WorkoutSummary } from '../../core/models/workout';
-
-/** Historial de sesiones sincronizadas, de la más reciente a la más antigua. */
+import { addMonths, dayLabel, monthGrid, monthLabel, monthOf } from '../../core/workout/calendar';
 import { AppSkeleton } from '../../shared/ui/app-skeleton';
+import { WorkoutSummaryCard } from './workout-summary-card';
 
+const WEEKDAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+/** Historial como calendario mensual: días entrenados marcados y sus sesiones abajo. */
 @Component({
   selector: 'app-workouts-page',
-  imports: [RouterLink, NgIcon, HlmButton, AppSkeleton],
-  providers: [provideIcons({ lucideChevronLeft, lucideChevronRight })],
+  imports: [RouterLink, NgIcon, AppSkeleton, WorkoutSummaryCard],
+  providers: [provideIcons({ lucideChevronLeft, lucideChevronRight, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-4 flex items-center gap-3">
@@ -29,83 +30,167 @@ import { AppSkeleton } from '../../shared/ui/app-skeleton';
       <h1 class="page-title">Entrenamientos</h1>
     </header>
 
+    <section class="card mb-4 p-3" aria-label="Calendario">
+      <div class="mb-2 flex items-center justify-between">
+        <button
+          type="button"
+          class="flex size-11 items-center justify-center rounded-xl text-muted-foreground active:bg-muted"
+          aria-label="Mes anterior"
+          (click)="changeMonth(-1)"
+        >
+          <ng-icon name="lucideChevronLeft" size="20" />
+        </button>
+        <div class="text-center">
+          <p class="text-lg font-semibold">{{ title() }}</p>
+          <p class="num text-sm text-muted-foreground">
+            @if (loading()) {
+              &nbsp;
+            } @else {
+              {{ countLabel() }}
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="flex size-11 items-center justify-center rounded-xl text-muted-foreground active:bg-muted disabled:opacity-30"
+          aria-label="Mes siguiente"
+          [disabled]="isCurrentMonth()"
+          (click)="changeMonth(1)"
+        >
+          <ng-icon name="lucideChevronRight" size="20" />
+        </button>
+      </div>
+
+      <div class="grid grid-cols-7 text-center text-xs font-semibold text-muted-foreground" aria-hidden="true">
+        @for (letter of weekdayLetters; track $index) {
+          <span class="py-1">{{ letter }}</span>
+        }
+      </div>
+      @for (week of weeks(); track week[0].date) {
+        <div class="grid grid-cols-7">
+          @for (cell of week; track cell.date) {
+            <div class="flex items-center justify-center py-0.5">
+              @if (cell.inMonth) {
+                <button
+                  type="button"
+                  class="num flex size-11 items-center justify-center rounded-full text-base transition-transform active:scale-90"
+                  [attr.data-date]="cell.date"
+                  [attr.data-mark]="cell.mark"
+                  [attr.aria-pressed]="cell.mark ? selected() === cell.date : null"
+                  [disabled]="!cell.mark"
+                  [class.bg-primary]="cell.mark === 'done'"
+                  [class.text-primary-foreground]="cell.mark === 'done'"
+                  [class.font-semibold]="cell.mark !== null || cell.today"
+                  [class.border-2]="cell.mark === 'unfinished'"
+                  [class.border-primary]="cell.mark === 'unfinished'"
+                  [class.text-primary]="cell.mark !== 'done' && cell.today"
+                  [class.text-muted-foreground]="!cell.mark && !cell.today"
+                  [class.ring-2]="selected() === cell.date"
+                  [class.ring-foreground]="selected() === cell.date"
+                  [class.ring-offset-2]="selected() === cell.date"
+                  [class.ring-offset-card]="selected() === cell.date"
+                  (click)="toggleDay(cell.date)"
+                >
+                  {{ cell.day }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+
     @if (error()) {
       <p class="mb-4 text-sm text-destructive" role="alert">{{ error() }}</p>
     }
 
-    <ul class="flex flex-col gap-2">
-      @for (w of workouts(); track w.id) {
-        <li>
-          <a [routerLink]="['/entrenamiento', w.id]" class="card flex items-center gap-3 p-4">
-            <div class="min-w-0 flex-1">
-              <p class="eyebrow">
-                {{ formatDate(w.date) }}
-                @if (!w.finished_at) {
-                  · <span class="text-amber-300">sin terminar</span>
-                }
-              </p>
-              <p class="truncate text-lg font-semibold">
-                {{ w.routine_day_name ?? 'Sesión libre' }}
-              </p>
-              <p class="num text-base text-muted-foreground">
-                {{ w.exercises_count }} ejercicios · {{ w.sets_count }} series
-              </p>
-              @if (formatHealth(w); as health) {
-                <p class="num text-sm text-primary">{{ health }}</p>
-              }
-            </div>
-            <ng-icon name="lucideChevronRight" size="20" class="text-muted-foreground" />
-          </a>
-        </li>
-      } @empty {
-        @if (!loading()) {
-          <li class="text-muted-foreground">Todavía no hay entrenamientos sincronizados.</li>
-        } @else {
-          <li><app-skeleton variant="list" [rows]="4" /></li>
-        }
-      }
-    </ul>
+    @if (selected(); as day) {
+      <div class="mb-2 flex items-center justify-between">
+        <p class="eyebrow">{{ dayLabel(day) }}</p>
+        <button
+          type="button"
+          class="flex size-11 items-center justify-center rounded-xl text-muted-foreground active:bg-muted"
+          aria-label="Ver todo el mes"
+          (click)="selected.set(null)"
+        >
+          <ng-icon name="lucideX" size="18" />
+        </button>
+      </div>
+    }
 
-    @if (hasMore()) {
-      <button
-        hlmBtn
-        variant="outline"
-        class="mt-4 h-12 w-full"
-        [disabled]="loading()"
-        (click)="load()"
-      >
-        Cargar más
-      </button>
+    @if (loading()) {
+      <app-skeleton variant="list" [rows]="3" />
+    } @else {
+      <ul class="flex flex-col gap-2">
+        @for (w of visible(); track w.id) {
+          <li><app-workout-summary-card [workout]="w" /></li>
+        } @empty {
+          @if (!error()) {
+            <li class="text-muted-foreground">No entrenaste este mes.</li>
+          }
+        }
+      </ul>
     }
   `,
 })
 export class WorkoutsPage {
   private readonly api = inject(WorkoutsApi);
+  private readonly today = localToday();
 
-  protected readonly formatDate = formatDate;
-  protected readonly formatHealth = formatHealth;
+  protected readonly weekdayLetters = WEEKDAY_LETTERS;
+  protected readonly dayLabel = dayLabel;
+  protected readonly month = signal(monthOf(this.today));
   protected readonly workouts = signal<WorkoutSummary[]>([]);
+  protected readonly selected = signal<string | null>(null);
   protected readonly loading = signal(false);
-  protected readonly hasMore = signal(false);
   protected readonly error = signal<string | null>(null);
-  private page = 0;
+
+  protected readonly title = computed(() => monthLabel(this.month()));
+  protected readonly isCurrentMonth = computed(() => this.month() >= monthOf(this.today));
+  protected readonly weeks = computed(() => monthGrid(this.month(), this.workouts(), this.today));
+  protected readonly countLabel = computed(() => {
+    const count = this.workouts().length;
+    return `${count} ${count === 1 ? 'entrenamiento' : 'entrenamientos'}`;
+  });
+  protected readonly visible = computed(() => {
+    const day = this.selected();
+    return day ? this.workouts().filter((w) => w.date.slice(0, 10) === day) : this.workouts();
+  });
+
+  private request = 0;
 
   constructor() {
     void this.load();
   }
 
-  protected async load(): Promise<void> {
+  protected changeMonth(delta: number): void {
+    this.month.update((month) => addMonths(month, delta));
+    this.selected.set(null);
+    void this.load();
+  }
+
+  protected toggleDay(date: string): void {
+    this.selected.update((current) => (current === date ? null : date));
+  }
+
+  private async load(): Promise<void> {
+    const request = ++this.request;
     this.loading.set(true);
     this.error.set(null);
+    this.workouts.set([]);
     try {
-      const result = await this.api.list(this.page + 1);
-      this.page = result.meta.current_page;
-      this.workouts.update((list) => [...list, ...result.data]);
-      this.hasMore.set(result.meta.current_page < result.meta.last_page);
+      const workouts = await this.api.month(this.month());
+      if (request === this.request) {
+        this.workouts.set(workouts);
+      }
     } catch (e) {
-      this.error.set(apiErrorMessage(e));
+      if (request === this.request) {
+        this.error.set(apiErrorMessage(e));
+      }
     } finally {
-      this.loading.set(false);
+      if (request === this.request) {
+        this.loading.set(false);
+      }
     }
   }
 }
