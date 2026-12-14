@@ -18,6 +18,10 @@ describe('BootSplash', () => {
     // Igual al ícono de la app: la mancuerna dentro de la baldosa redondeada.
     expect(el.querySelector('.boot-tile svg')).not.toBeNull();
     expect(el.textContent).toContain('Gym Tracker');
-    expect(el.querySelector('.skeleton-hint')?.textContent).toContain('Despertando el servidor…');
+    // Aurora tarda ~16 s en despertar: aviso tardío con barra de progreso y un segundo mensaje.
+    const hint = el.querySelector('.skeleton-hint.boot-wait');
+    expect(hint?.querySelector('.boot-msg-first')?.textContent).toContain('Despertando el servidor…');
+    expect(hint?.querySelector('.boot-msg-later')?.textContent).toContain('Ya casi');
+    expect(hint?.querySelector('.boot-progress > span')).not.toBeNull();
   });
 });

@@ -438,11 +438,58 @@ body::before {
   display: flex;
   justify-content: center;
 }
-.boot-hint {
+/* Aviso tardío (aparece a los 3 s): Aurora tarda ~16 s en despertar. La barra se llena en ese tiempo y
+   se queda en 95 % hasta que la app abre; a los 10 s cambia el mensaje. Solo CSS (igual en index.html). */
+.boot-wait {
   position: absolute;
   bottom: calc(2.5rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(17rem, calc(100vw - 3rem));
+}
+.boot-msgs {
+  display: grid;
   font-size: 0.875rem;
   color: #a3a69c;
+  text-align: center;
+}
+.boot-msgs > span {
+  grid-area: 1 / 1;
+}
+.boot-msg-first {
+  animation: boot-msg-out 400ms ease-out 10s forwards;
+}
+.boot-msg-later {
+  opacity: 0;
+  animation: skeleton-hint-in 400ms ease-out 10s forwards;
+}
+.boot-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.08);
+}
+.boot-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #c8f135;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: boot-progress 15s cubic-bezier(0.3, 0.45, 0.5, 1) 3s forwards;
+}
+@keyframes boot-progress {
+  to {
+    transform: scaleX(0.95);
+  }
+}
+@keyframes boot-msg-out {
+  to {
+    opacity: 0;
+  }
 }
 
 /* Como en el gimnasio: el disco se desliza desde el extremo hacia el centro, golpea el tope, rebota
@@ -593,6 +640,10 @@ body::before {
   }
   .boot-tile {
     animation: boot-pulse 2s ease-in-out infinite;
+  }
+  .boot-msg-first,
+  .boot-msg-later {
+    animation-duration: 1ms;
   }
 }
 
