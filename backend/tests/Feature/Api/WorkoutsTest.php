@@ -108,6 +108,23 @@ it('lists workouts newest first with counts', function () {
         ->assertJsonPath('meta.current_page', 1);
 });
 
+it('lists every workout of one month without pagination', function () {
+    $dec1 = Workout::factory()->for($this->user)->create(['date' => '2026-12-01']);
+    $dec31 = Workout::factory()->for($this->user)->create(['date' => '2026-12-31']);
+    Workout::factory()->for($this->user)->create(['date' => '2026-11-30']);
+    Workout::factory()->for($this->user)->create(['date' => '2027-01-01']);
+    Workout::factory()->create(['date' => '2026-12-10']);
+
+    $this->getJson('/api/workouts?month=2026-12')
+        ->assertOk()
+        ->assertJsonPath('data.*.id', [$dec31->id, $dec1->id])
+        ->assertJsonMissingPath('meta');
+});
+
+it('rejects an invalid month', function (string $month) {
+    $this->getJson("/api/workouts?month={$month}")->assertUnprocessable()->assertJsonValidationErrors('month');
+})->with(['2026-13', 'dic', '2026-12-01']);
+
 it('shows a workout with exercises and sets', function () {
     $workout = Workout::factory()->for($this->user)->create();
     $exercise = Exercise::factory()->for($this->user)->create(['name' => 'Dominadas']);

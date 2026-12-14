@@ -2,25 +2,37 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ListWorkoutsRequest;
 use App\Http\Requests\WorkoutRequest;
 use App\Http\Resources\WorkoutResource;
 use App\Models\Workout;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class WorkoutController extends Controller
 {
-    public function index(): AnonymousResourceCollection
+    /** Paginated history, or every workout of one month with `?month=YYYY-MM` (calendar). */
+    public function index(ListWorkoutsRequest $request): AnonymousResourceCollection
     {
-        $workouts = Workout::query()
+        $query = Workout::query()
             ->with('routineDay')
             ->withCount(['exercises', 'sets'])
             ->orderByDesc('date')
-            ->orderByDesc('started_at')
-            ->paginate(20);
+            ->orderByDesc('started_at');
 
-        return WorkoutResource::collection($workouts);
+        $month = $request->validated('month');
+        if ($month === null) {
+            return WorkoutResource::collection($query->paginate(20));
+        }
+
+        $first = Carbon::createFromFormat('Y-m-d', "{$month}-01")->startOfDay();
+
+        return WorkoutResource::collection($query
+            ->where('date', '>=', $first->toDateString())
+            ->where('date', '<', $first->copy()->addMonth()->toDateString())
+            ->get());
     }
 
     public function show(string $workout): WorkoutResource
