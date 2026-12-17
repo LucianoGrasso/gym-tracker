@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\SetType;
 use App\Models\Exercise;
 use App\Models\GymMachine;
 use App\Models\Workout;
@@ -7,13 +8,14 @@ use App\Models\WorkoutExercise;
 use App\Models\WorkoutSet;
 use App\Services\LastPerformanceService;
 
-function sessionWith(Exercise $exercise, string $date, array $sets, ?int $machineId = null): WorkoutExercise
+function sessionWith(Exercise $exercise, string $date, array $sets, ?int $machineId = null, SetType $setType = SetType::Normal): WorkoutExercise
 {
     $workout = Workout::factory()->create(['user_id' => $exercise->user_id, 'date' => $date]);
     $workoutExercise = WorkoutExercise::factory()->create([
         'workout_id' => $workout->id,
         'exercise_id' => $exercise->id,
         'gym_machine_id' => $machineId,
+        'default_set_type' => $setType,
     ]);
     foreach ($sets as $i => [$weight, $reps]) {
         WorkoutSet::factory()->create([
@@ -67,4 +69,36 @@ it('returns the most recent session per machine, untagged history under key 0', 
         ->and($result[$pulldown->id][$gray->id]->id)->toBe($latestGray->id)
         ->and($result[$pulldown->id][0]->id)->toBe($untagged->id)
         ->and(app(LastPerformanceService::class)->forExercisesByMachine([]))->toBe([]);
+});
+
+it('prefers the latest session done with the same set type (Bilbo vs heavy day)', function () {
+    $bench = Exercise::factory()->create();
+    $bilbo = sessionWith($bench, '2026-12-01', [[42.5, 31]], null, SetType::Bilbo);
+    $heavy = sessionWith($bench, '2026-12-03', [[75, 5], [75, 4]], null, SetType::Heavy);
+    $service = app(LastPerformanceService::class);
+
+    expect($service->forExercises([$bench->id], [$bench->id => SetType::Bilbo])[$bench->id]->id)->toBe($bilbo->id)
+        ->and($service->forExercises([$bench->id], [$bench->id => SetType::Heavy])[$bench->id]->id)->toBe($heavy->id)
+        ->and($service->forExercises([$bench->id])[$bench->id]->id)->toBe($heavy->id);
+});
+
+it('falls back to the latest session of any type when the set type was never done', function () {
+    $bench = Exercise::factory()->create();
+    $heavy = sessionWith($bench, '2026-12-03', [[75, 5]], null, SetType::Heavy);
+
+    expect(app(LastPerformanceService::class)->forExercises([$bench->id], [$bench->id => SetType::Bilbo])[$bench->id]->id)
+        ->toBe($heavy->id);
+});
+
+it('prefers the same set type per machine too', function () {
+    $pulldown = Exercise::factory()->create(['equipment' => 'cable']);
+    $red = GymMachine::factory()->create(['user_id' => $pulldown->user_id]);
+    $bilboRed = sessionWith($pulldown, '2026-12-01', [[20, 30]], $red->id, SetType::Bilbo);
+    sessionWith($pulldown, '2026-12-03', [[40, 6]], $red->id, SetType::Heavy);
+    $untagged = sessionWith($pulldown, '2026-11-01', [[35, 8]], null, SetType::Heavy);
+
+    $result = app(LastPerformanceService::class)->forExercisesByMachine([$pulldown->id], [$pulldown->id => SetType::Bilbo]);
+
+    expect($result[$pulldown->id][$red->id]->id)->toBe($bilboRed->id)
+        ->and($result[$pulldown->id][0]->id)->toBe($untagged->id);
 });

@@ -45,8 +45,9 @@ class TodayController extends Controller
     {
         $day->load('exercises.exercise');
         $exerciseIds = $day->exercises->pluck('exercise_id')->unique()->values()->all();
-        $last = $lastPerformance->forExercises($exerciseIds);
-        $byMachine = $lastPerformance->forExercisesByMachine($exerciseIds);
+        $setTypes = $day->exercises->mapWithKeys(fn (RoutineDayExercise $item) => [$item->exercise_id => $item->default_set_type])->all();
+        $last = $lastPerformance->forExercises($exerciseIds, $setTypes);
+        $byMachine = $lastPerformance->forExercisesByMachine($exerciseIds, $setTypes);
 
         return [
             'id' => $day->id,

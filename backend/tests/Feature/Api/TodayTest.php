@@ -106,3 +106,17 @@ it('returns the last performance per machine', function () {
         ->and($byMachine['']['session']['sets'][0]['weight_kg'])->toEqual(40);
     $response->assertJsonPath('data.day.exercises.0.last_performance.date', '2026-10-27');
 });
+
+it('shows the last time done with the same set type of the day', function () {
+    $bilbo = Workout::factory()->for($this->user)->create(['date' => '2026-10-26']);
+    $bilboBench = WorkoutExercise::factory()->create(['workout_id' => $bilbo->id, 'exercise_id' => $this->bench->id, 'default_set_type' => 'bilbo']);
+    WorkoutSet::factory()->create(['workout_exercise_id' => $bilboBench->id, 'weight_kg' => 42.5, 'reps' => 31, 'set_type' => 'bilbo']);
+    $heavy = Workout::factory()->for($this->user)->create(['date' => '2026-10-29']);
+    $heavyBench = WorkoutExercise::factory()->create(['workout_id' => $heavy->id, 'exercise_id' => $this->bench->id, 'default_set_type' => 'heavy']);
+    WorkoutSet::factory()->create(['workout_exercise_id' => $heavyBench->id, 'weight_kg' => 75, 'reps' => 5, 'set_type' => 'heavy']);
+    $this->travelTo(Carbon::parse('2026-11-02 15:00:00', 'UTC'));
+
+    $this->getJson('/api/today')
+        ->assertJsonPath('data.day.exercises.0.last_performance.date', '2026-10-26')
+        ->assertJsonPath('data.day.exercises.0.last_performance_by_machine.0.session.date', '2026-10-26');
+});

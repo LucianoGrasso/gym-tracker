@@ -2,9 +2,15 @@
 
 namespace App\Services;
 
+use App\Enums\SetType;
 use App\Models\WorkoutExercise;
 use Illuminate\Database\Eloquent\Collection;
 
+/**
+ * "Última vez" de cada ejercicio. Con `$preferredTypes` (exercise_id => tipo de serie del día de rutina)
+ * gana la última sesión hecha con ese tipo, para que el día Bilbo no muestre el día pesado y viceversa;
+ * si nunca se hizo con ese tipo, se usa la última de cualquier tipo.
+ */
 class LastPerformanceService
 {
     /**
@@ -12,37 +18,55 @@ class LastPerformanceService
      * for each given exercise.
      *
      * @param  list<int>  $exerciseIds
+     * @param  array<int, SetType>  $preferredTypes
      * @return array<int, WorkoutExercise> keyed by exercise_id
      */
-    public function forExercises(array $exerciseIds): array
+    public function forExercises(array $exerciseIds, array $preferredTypes = []): array
     {
-        if ($exerciseIds === []) {
-            return [];
+        $result = [];
+        foreach ($this->ranked($exerciseIds, $preferredTypes) as $session) {
+            $result[$session->exercise_id] ??= $session;
         }
 
-        return $this->sessionsNewestFirst($exerciseIds)
-            ->unique('exercise_id')
-            ->keyBy('exercise_id')
-            ->all();
+        return $result;
     }
 
     /**
      * Most recent session with sets for each exercise and machine. Key 0 = untagged history (no machine).
      *
      * @param  list<int>  $exerciseIds
+     * @param  array<int, SetType>  $preferredTypes
      * @return array<int, array<int, WorkoutExercise>> exercise_id => machine id (0 = none) => session
      */
-    public function forExercisesByMachine(array $exerciseIds): array
+    public function forExercisesByMachine(array $exerciseIds, array $preferredTypes = []): array
     {
         $result = [];
-        if ($exerciseIds === []) {
-            return $result;
-        }
-        foreach ($this->sessionsNewestFirst($exerciseIds) as $session) {
+        foreach ($this->ranked($exerciseIds, $preferredTypes) as $session) {
             $result[$session->exercise_id][$session->gym_machine_id ?? 0] ??= $session;
         }
 
         return $result;
+    }
+
+    /**
+     * Sessions of the preferred set type first, each group newest first.
+     *
+     * @param  list<int>  $exerciseIds
+     * @param  array<int, SetType>  $preferredTypes
+     * @return list<WorkoutExercise>
+     */
+    private function ranked(array $exerciseIds, array $preferredTypes): array
+    {
+        if ($exerciseIds === []) {
+            return [];
+        }
+        $sessions = $this->sessionsNewestFirst($exerciseIds)->all();
+        $preferred = fn (WorkoutExercise $s) => ($preferredTypes[$s->exercise_id] ?? null) === $s->default_set_type;
+
+        return [
+            ...array_filter($sessions, $preferred),
+            ...array_filter($sessions, fn (WorkoutExercise $s) => ! $preferred($s)),
+        ];
     }
 
     /**
