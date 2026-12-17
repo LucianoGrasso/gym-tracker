@@ -13,7 +13,7 @@ import { lucideCheck, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { formatDate } from '../../core/format/format';
-import { formatBestSet, formatRest, formatTargets } from '../../core/format/training';
+import { formatRest, formatTargets } from '../../core/format/training';
 import type { WorkoutSet } from '../../core/models/exercise';
 import type { GymMachine } from '../../core/models/gym-machine';
 import { SET_TYPES, SET_TYPE_LABELS } from '../../core/models/labels';
@@ -65,7 +65,21 @@ import { SELECT_CLASS } from '../../shared/ui/form-styles';
           @if (targetLine()) {
             <p class="num text-base text-muted-foreground">{{ targetLine() }}</p>
           }
-          <p class="text-sm text-muted-foreground">{{ lastLine() }}</p>
+          @if (lastTime(); as last) {
+            <section class="mt-2 rounded-xl bg-muted/60 px-3 py-2">
+              <p class="text-sm text-muted-foreground">{{ last.title }}</p>
+              <ul class="num mt-1 flex flex-col gap-0.5" aria-label="Series de la última vez">
+                @for (row of last.rows; track row.id) {
+                  <li class="flex gap-3 text-base" [class.opacity-60]="row.warmup">
+                    <span class="w-5 text-muted-foreground">{{ row.label }}</span>
+                    <span>{{ row.text }}</span>
+                  </li>
+                }
+              </ul>
+            </section>
+          } @else {
+            <p class="text-sm text-muted-foreground">Sin registros anteriores</p>
+          }
           @if (hint().target) {
             <p class="text-sm font-semibold text-primary">
               Objetivo Bilbo: {{ hint().target }} reps
@@ -403,16 +417,26 @@ export class ExerciseCard {
     return parts.filter(Boolean).join(' · ');
   });
 
-  protected readonly lastLine = computed(() => {
+  /** Sesión anterior completa: título (fecha, máquina o aviso de referencia) y cada serie. */
+  protected readonly lastTime = computed(() => {
     const ex = this.item();
     const last = ex.last_performance;
-    if (last && ex.reference_fallback && ex.gym_machine) {
-      return `Sin registros en la ${ex.gym_machine.name} · referencia: sesión sin máquina del ${formatDate(last.date)}`;
-    }
-    const best = last ? formatBestSet(last.sets, ex.exercise.uses_bodyweight) : null;
-    return last && best
-      ? `Última vez: ${best} · ${formatDate(last.date)}`
-      : 'Sin registros anteriores';
+    if (!last || last.sets.length === 0) return null;
+    const date = formatDate(last.date);
+    const title =
+      ex.reference_fallback && ex.gym_machine
+        ? `Sin registros en la ${ex.gym_machine.name} · referencia: sesión sin máquina del ${date}`
+        : last.gym_machine
+          ? `Última vez en la ${last.gym_machine.name} · ${date}`
+          : `Última vez · ${date}`;
+    const labels = setNumberLabels(last.sets);
+    const rows = last.sets.map((set, i) => ({
+      id: set.id,
+      label: labels[i],
+      text: formatSetLine(set, ex.exercise.uses_bodyweight),
+      warmup: isWarmup(set),
+    }));
+    return { title, rows };
   });
 
   protected async pickMachine(machine: GymMachine): Promise<void> {

@@ -24,7 +24,7 @@ Spec: `docs/superpowers/specs/2026-12-17-ultima-vez-series-design.md`.
 **Files:**
 - Modify: `frontend/src/app/features/workout/exercise-card.ts` (template línea ~68, `lastLine` línea ~406, import línea 16)
 - Test: `frontend/src/app/features/workout/exercise-card.spec.ts`
-- Test: `frontend/src/app/features/today/today-page.spec.ts:116`
+- La vista previa de /hoy (`today-page`) mantiene su línea actual (no usa la tarjeta).
 
 **Interfaces:**
 - Consumes: `setNumberLabels`, `isWarmup`, `formatSetLine` de `core/workout/set-suggestions.ts`; `formatDate` de `core/format/format.ts`.

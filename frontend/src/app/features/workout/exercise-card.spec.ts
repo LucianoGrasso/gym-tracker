@@ -165,7 +165,8 @@ describe('ExerciseCard', () => {
 
   it('shows last time and the bilbo target', async () => {
     const { el } = await render();
-    expect(el.textContent).toContain('Última vez: 42,5 kg × 31 · 26/10/2026');
+    expect(el.textContent).toContain('Última vez · 26/10/2026');
+    expect(el.textContent).toContain('42,5 kg × 31 · Bilbo');
     expect(el.textContent).toContain('Objetivo Bilbo: 32 reps');
   });
 
@@ -266,5 +267,58 @@ describe('ExerciseCard in a past workout', () => {
     el.querySelector<HTMLElement>('ol li')!.querySelector<HTMLElement>('button, div')?.click();
     await fixture.whenStable();
     expect(button(el, 'Actualizar')).toBeUndefined();
+  });
+});
+
+function lastRows(el: HTMLElement): HTMLElement[] {
+  return Array.from(el.querySelectorAll<HTMLElement>('[aria-label="Series de la última vez"] li'));
+}
+
+describe('ExerciseCard last time', () => {
+  it('lists every set of the previous session', async () => {
+    const { el } = await render(false, dumbbellPress);
+    const rows = lastRows(el);
+    expect(rows.map((r) => Array.from(r.querySelectorAll('span'), (x) => x.textContent?.trim()).join(' '))).toEqual([
+      '1 24 kg × 12',
+      '2 24 kg × 12',
+      '3 24 kg × 12',
+    ]);
+    expect(el.textContent).toContain('Última vez · 10/11/2026');
+  });
+
+  it('labels and dims warm-ups', async () => {
+    const sets = dumbbellPress.last_performance!.sets;
+    const data = {
+      ...dumbbellPress,
+      last_performance: { ...dumbbellPress.last_performance!, sets: [{ ...sets[0], id: 'w', set_type: 'warmup' as const, weight_kg: 10 }, sets[1]] },
+    };
+    const { el } = await render(false, data);
+    const rows = lastRows(el);
+    expect(rows.map((r) => r.querySelector('span')?.textContent?.trim())).toEqual(['C', '1']);
+    expect(rows[0].classList).toContain('opacity-60');
+    expect(rows[1].classList).not.toContain('opacity-60');
+  });
+
+  it('names the machine of the previous session', async () => {
+    const data = {
+      ...cablePulldown,
+      gym_machine: { id: 1, name: 'Roja' },
+      last_performance: { ...cablePulldown.last_performance!, gym_machine: { id: 1, name: 'Roja' } },
+    };
+    const { el } = await render(false, data, [red, gray]);
+    expect(el.textContent).toContain('Última vez en la Roja · 10/11/2026');
+  });
+
+  it('shows the reference sets when the machine has no history', async () => {
+    const chosen = { ...cablePulldown, gym_machine: { id: 2, name: 'Gris' }, reference_fallback: true };
+    const { el } = await render(false, chosen, [red, gray]);
+    expect(el.textContent).toContain('Sin registros en la Gris · referencia: sesión sin máquina del 10/11/2026');
+    expect(lastRows(el)).toHaveLength(3);
+  });
+
+  it('says there is no history', async () => {
+    const { el } = await render(false, { ...dumbbellPress, last_performance: null });
+    expect(el.textContent).toContain('Sin registros anteriores');
+    expect(lastRows(el)).toHaveLength(0);
   });
 });
